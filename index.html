@@ -163,6 +163,40 @@ input,textarea,select{font:inherit}
 .warn-ov .circ b{font-size:56px;font-weight:900;line-height:1}
 .warn-ov h1{margin:0;font-size:32px;font-weight:900}
 .toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%);background:#10233f;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:80;max-width:90%;text-align:center}
+.wink-ov{position:fixed;inset:0;z-index:66;overflow:hidden;background:rgba(8,30,70,.18);cursor:pointer}
+.wk-who{position:absolute;top:calc(14px + var(--safe-t));left:50%;transform:translateX(-50%);background:#fff;color:#0d47b8;font-weight:800;border-radius:16px;padding:6px 14px;box-shadow:0 4px 12px rgba(0,0,0,.2);white-space:nowrap}
+.wk-drop{position:absolute;top:-60px;animation:wkfall 2.6s linear forwards}
+@keyframes wkfall{to{transform:translateY(115vh) rotate(260deg)}}
+.wk-walk{position:absolute;bottom:22%;left:0;animation:wkwalk 4.4s ease-in-out forwards;display:flex;flex-direction:column;align-items:center}
+.wk-walk img{animation:wkbob .4s ease-in-out infinite alternate;filter:drop-shadow(0 6px 8px rgba(0,20,80,.35))}
+.wk-bubble{background:#fff;border:2px solid #1a5fd0;border-radius:16px;padding:8px 14px;font-weight:800;color:#0d47b8;font-size:18px;margin-bottom:6px;white-space:nowrap}
+@keyframes wkwalk{0%{transform:translateX(-220px)}100%{transform:translateX(calc(100vw + 40px))}}
+@keyframes wkbob{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-10px) rotate(3deg)}}
+.wk-clap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.wk-clap div{display:flex;gap:10px}
+.wk-clap span{font-size:78px;animation:wkclap .35s ease-in-out infinite alternate}
+.wk-clap span:nth-child(2){animation-delay:.12s}.wk-clap span:nth-child(3){animation-delay:.24s}
+.wk-clap b{font-size:46px;font-weight:900;color:#fff;text-shadow:0 3px 0 #0d47b8,0 6px 14px rgba(0,0,0,.35);animation:wkpop .5s ease-out both}
+@keyframes wkclap{from{transform:scale(.85) rotate(-8deg)}to{transform:scale(1.15) rotate(8deg)}}
+@keyframes wkpop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.wk-pick{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px}
+.wk-pick button{height:64px!important;font-size:15px!important;font-weight:800;color:#0d47b8;background:#fff!important;border:1.5px solid #b6cdee!important;border-radius:14px!important;display:flex;align-items:center;justify-content:center;gap:8px}
+.wk-pick button span{font-size:28px}
+.tk-stage{position:absolute;left:0;right:0;bottom:16%;height:240px}
+.tk-road{position:absolute;left:0;right:0;bottom:0;height:18px;background:repeating-linear-gradient(90deg,#5b6675 0 40px,#6b7686 40px 80px);border-top:3px solid #ffd23f}
+.tk-truck{position:absolute;bottom:4px;left:50%;margin-left:-160px;animation:tkdrive 5.4s ease-in-out forwards}
+.tk-wheel{animation:tkspin .5s linear infinite}
+@keyframes tkspin{to{transform:rotate(-360deg)}}
+@keyframes tkdrive{0%{transform:translateX(110vw)}24%{transform:translateX(0)}72%{transform:translateX(0)}100%{transform:translateX(-130vw)}}
+.tk-bag{opacity:0;animation:tkbag 5.4s linear forwards}
+@keyframes tkbag{0%,46%{opacity:0;transform:translateY(-24px)}52%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
+.tk-worker{position:absolute;bottom:14px;left:50%;margin-left:96px;animation:tkwk 5.4s ease-in-out forwards}
+.tk-worker svg{animation:wkbob .3s ease-in-out infinite alternate}
+.tk-worker .wk-bag{animation:tkheld 5.4s linear forwards}
+@keyframes tkheld{0%,46%{opacity:1}48%,100%{opacity:0}}
+@keyframes tkwk{0%,24%{transform:translateX(70vw)}40%,52%{transform:translateX(0)}70%,100%{transform:translateX(75vw)}}
+.tk-label{position:absolute;left:50%;bottom:180px;transform:translateX(-50%);background:#fff;border:2px solid #15881f;color:#0f5a17;font-weight:800;border-radius:14px;padding:6px 12px;opacity:0;animation:tklab 5.4s ease forwards;white-space:nowrap}
+@keyframes tklab{0%,50%{opacity:0}56%,70%{opacity:1}78%,100%{opacity:0}}
 @keyframes shake{0%,100%{transform:translate(0,0)}10%,50%,90%{transform:translate(-10px,3px)}30%,70%{transform:translate(10px,-3px)}}
 .shake{animation:shake .6s ease-in-out 2}
 .spin{width:22px;height:22px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite}
@@ -172,6 +206,6 @@ input,textarea,select{font:inherit}
 <body>
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

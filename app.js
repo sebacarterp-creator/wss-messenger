@@ -90,6 +90,63 @@ const I = {
 const LOGO = '<img src="icons/logo.svg" alt="">';
 const BRAND = `<div class="brand"><div style="display:flex;flex-direction:column"><span class="w1">wss</span><span class="w2">Messenger</span></div>${LOGO}</div>`;
 
+/* ---------- guiños (animaciones a pantalla completa, diseño propio) ---------- */
+const WINKS = {
+  rain: { name: 'Lluvia de emojis', icon: '🌧️' },
+  workers: { name: 'Trabajadores', icon: '👷' },
+  clap: { name: 'Aplausos', icon: '👏' },
+  truck: { name: 'Camioneta WSS', icon: '🛻' },
+};
+const RAIN_CHOICES = ['😂', '❤️', '👍', '🎉', '🔥', '😎', '🥳', '⭐', '💧', '☕', '🍺', '💩', '🙏', '💪', '😍', '🤣'];
+const WORKER_SVG = `<svg viewBox="0 0 60 112" width="72" height="134" aria-hidden="true"><defs><linearGradient id="wkh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#ff9a00"/></linearGradient></defs>
+  <rect x="21" y="78" width="7" height="30" rx="3" fill="#24406b"/><rect x="32" y="78" width="7" height="30" rx="3" fill="#24406b"/>
+  <rect x="18" y="104" width="12" height="7" rx="3" fill="#3b2a1a"/><rect x="31" y="104" width="12" height="7" rx="3" fill="#3b2a1a"/>
+  <rect x="16" y="40" width="28" height="42" rx="9" fill="#ff7a00"/><rect x="16" y="58" width="28" height="5" fill="#e9f2ff"/><rect x="16" y="68" width="28" height="4" fill="#e9f2ff"/>
+  <rect x="6" y="44" width="10" height="26" rx="5" fill="#ff7a00" transform="rotate(-25 11 46)"/><rect x="44" y="44" width="10" height="26" rx="5" fill="#ff7a00" transform="rotate(25 49 46)"/>
+  <circle cx="30" cy="28" r="12" fill="#ffd9a8"/><circle cx="26" cy="29" r="1.6" fill="#3a2200"/><circle cx="34" cy="29" r="1.6" fill="#3a2200"/><path d="M25 34q5 4 10 0" stroke="#3a2200" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <path d="M17 24a13 13 0 0 1 26 0z" fill="url(#wkh)"/><rect x="14" y="22" width="32" height="4" rx="2" fill="#e88a00"/>
+  <g class="wk-bag"><rect x="-2" y="58" width="16" height="18" rx="3" fill="#fff" stroke="#9fb3cc"/><rect x="0" y="63" width="12" height="5" rx="1" fill="#1a5fd0"/></g></svg>`;
+const TRUCK_SVG = `<svg viewBox="0 0 320 140" width="320" height="140" aria-hidden="true">
+  <rect x="160" y="50" width="146" height="22" rx="4" fill="#dfe8f3" stroke="#8aa0bb"/>
+  <g class="tk-bag"><rect x="236" y="30" width="20" height="22" rx="3" fill="#fff" stroke="#8aa0bb"/><rect x="239" y="36" width="14" height="6" rx="1" fill="#1a5fd0"/></g>
+  <path d="M40 72 L66 26 H146 L152 72 Z" fill="#f7f9fc" stroke="#8aa0bb" stroke-width="2"/>
+  <path d="M74 33 H140 L143 64 H58 Z" fill="#9fd0ff" stroke="#6c8fb8"/><path d="M104 33 V64" stroke="#6c8fb8" stroke-width="3"/>
+  <rect x="16" y="70" width="294" height="40" rx="12" fill="#ffffff" stroke="#8aa0bb" stroke-width="2"/>
+  <rect x="16" y="90" width="294" height="6" fill="#1a5fd0"/>
+  <text x="96" y="86" font-family="Nunito,sans-serif" font-weight="900" font-size="18" fill="#0d47b8" text-anchor="middle">WSS</text>
+  <rect x="14" y="76" width="10" height="8" rx="3" fill="#ffe066"/><rect x="304" y="76" width="8" height="10" rx="2" fill="#ff5b5b"/>
+  <g class="tk-wheel" style="transform-origin:72px 112px"><circle cx="72" cy="112" r="21" fill="#2b3442"/><circle cx="72" cy="112" r="9" fill="#c7d2df"/><rect x="70" y="95" width="4" height="34" fill="#8a96a6"/></g>
+  <g class="tk-wheel" style="transform-origin:250px 112px"><circle cx="250" cy="112" r="21" fill="#2b3442"/><circle cx="250" cy="112" r="9" fill="#c7d2df"/><rect x="248" y="95" width="4" height="34" fill="#8a96a6"/></g></svg>`;
+function playWink(id, data = {}, who = '') {
+  document.getElementById('winkov')?.remove();
+  const ov = document.createElement('div'); ov.id = 'winkov'; ov.className = 'wink-ov';
+  let html = '', dur = 4200;
+  if (id === 'rain') {
+    const e = data.emoji || '🎉';
+    html = Array.from({ length: 46 }, () => `<span class="wk-drop" style="left:${Math.random() * 96}%;font-size:${26 + Math.random() * 30}px;animation-delay:${(Math.random() * 1.8).toFixed(2)}s;animation-duration:${(2 + Math.random() * 1.6).toFixed(2)}s">${esc(e)}</span>`).join('');
+  } else if (id === 'workers') {
+    html = `<div class="wk-walk"><div class="wk-bubble">¡Hola equipo! 👋</div><img src="icons/logo.svg" alt="" style="width:190px"></div>`; dur = 4600;
+  } else if (id === 'clap') {
+    html = `<div class="wk-clap"><div><span>👏</span><span>👏</span><span>👏</span></div><b>¡Bien ahí!</b></div>` +
+      Array.from({ length: 24 }, () => `<span class="wk-drop" style="left:${Math.random() * 96}%;font-size:${18 + Math.random() * 16}px;animation-delay:${(Math.random() * 1.2).toFixed(2)}s">${['✨', '🎉', '⭐'][Math.floor(Math.random() * 3)]}</span>`).join('');
+    dur = 3600;
+  } else if (id === 'truck') {
+    html = `<div class="tk-stage"><div class="tk-road"></div><div class="tk-truck">${TRUCK_SVG}</div><div class="tk-worker">${WORKER_SVG}</div><div class="tk-label">📦 Muestra entregada</div></div>`; dur = 5600;
+  } else return;
+  ov.innerHTML = html + (who ? `<div class="wk-who">✨ Guiño de ${esc(who)}</div>` : '');
+  ov.addEventListener('click', () => ov.remove());
+  document.body.appendChild(ov);
+  setTimeout(() => ov.remove(), dur);
+  vib(60);
+}
+async function sendWink(id, extra = {}) {
+  closeEmoPanel();
+  const { error } = await sb.from('msn_messages').insert({ conversation_id: S.convId, sender_id: S.me.id, kind: 'wink', data: { id, ...extra } });
+  if (error) return toast('No se pudo enviar el guiño');
+  playWink(id, extra);
+}
+function closeEmoPanel() { document.getElementById('emo')?.classList.add('hidden'); }
+
 /* ---------- sonido y vibración ---------- */
 let AC = null;
 function unlockAudio() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch {} }
@@ -227,6 +284,7 @@ function onNewMessage(m) {
     sb.rpc('msn_mark_read', { conv: m.conversation_id });
     if (!mine) {
       if (m.kind === 'nudge' && forMe) doNudgeFx();
+      else if (m.kind === 'wink') playWink(m.data?.id, m.data, prof(m.sender_id).display_name);
       else if (m.kind === 'alert') { beep('alert'); vib([400, 150, 400]); }
       else if (m.kind !== 'system') beep('msg');
     }
@@ -368,7 +426,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.1</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.2</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
@@ -401,7 +459,9 @@ async function openChat(cid, fromBack = false) {
     const fresh = S.msgs.filter((m) => m.created_at > prevRead && m.sender_id !== S.me.id);
     const nudge = fresh.some((m) => m.kind === 'nudge' && (!m.data?.target || m.data.target === S.me.id));
     const alert = isSup(cid) && fresh.some((m) => m.kind === 'alert');
+    const wink = [...fresh].reverse().find((m) => m.kind === 'wink');
     if (nudge) playWhenAllowed(() => doNudgeFx());
+    else if (wink) setTimeout(() => playWink(wink.data?.id, wink.data, prof(wink.sender_id).display_name), 300);
     else if (alert) playWhenAllowed(() => { beep('alert'); vib([400, 150, 400]); }, '🔴 Hay una alerta de reporte');
   }
   if (mm) mm.last_read_at = new Date().toISOString();
@@ -447,7 +507,7 @@ function renderChatShell() {
       <button type="submit" class="ib" aria-label="Enviar" style="width:42px">${I.send}</button>
     </form>
     <div class="emo hidden" id="emo">
-      <div class="emo-tabs">${EMOJI_SETS.map((g, i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-act="emotab" data-i="${i}">${g.list[0]} <span>${g.name}</span></button>`).join('')}<button type="button" data-act="sticker" title="Sticker"><img src="icons/logo.svg" style="width:34px"></button></div>
+      <div class="emo-tabs"><button type="button" data-act="winktab">✨ <span>Guiños</span></button>${EMOJI_SETS.map((g, i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-act="emotab" data-i="${i}">${g.list[0]} <span>${g.name}</span></button>`).join('')}<button type="button" data-act="sticker" title="Sticker"><img src="icons/logo.svg" style="width:34px"></button></div>
       <div class="emo-grid" id="emogrid">${EMOJI_SETS[0].list.map((e) => `<button type="button" data-act="emoji" data-e="${e}">${e}</button>`).join('')}</div>
     </div>`;
   document.getElementById('cf').onsubmit = (e) => { e.preventDefault(); sendText(); };
@@ -492,6 +552,10 @@ function msgHtml(m, c) {
   if (m.kind === 'nudge') {
     const tgt = m.data?.target ? ' a ' + esc(prof(m.data.target).display_name) : '';
     return `<div class="nudge-msg">${I.bolt(18)} ${mine ? 'Enviaste un zumbido' + tgt : esc(p.display_name) + ' envió un zumbido' + tgt} · ${hhmm(m.created_at)}</div>`;
+  }
+  if (m.kind === 'wink') {
+    const w = WINKS[m.data?.id] || { name: 'Guiño', icon: '✨' };
+    return `<button class="nudge-msg" data-act="winkplay" data-id="${m.id}" style="border:1px solid #b6cdee;background:#eef5ff;color:#0d47b8;cursor:pointer">${w.icon} ${mine ? 'Enviaste un guiño' : esc(p.display_name) + ' envió un guiño'}: ${esc(w.name)}${m.data?.emoji ? ' ' + esc(m.data.emoji) : ''} · ▶ Ver · ${hhmm(m.created_at)}</button>`;
   }
   if (m.kind === 'alert') {
     const u = m.data?.user_id, sup = isSup(c.id);
@@ -984,7 +1048,13 @@ async function onClick(e) {
     case 'closesheet': return closeSheet();
     case 'emo': return document.getElementById('emo').classList.toggle('hidden');
     case 'emoji': { const i = document.getElementById('cin'); i.value += t.dataset.e; return; }
-    case 'emotab': { const g = EMOJI_SETS[+t.dataset.i]; document.querySelectorAll('.emo-tabs [data-act=emotab]').forEach((b) => b.classList.toggle('on', b === t));
+    case 'winktab': { document.querySelectorAll('.emo-tabs button').forEach((b) => b.classList.toggle('on', b === t));
+      document.getElementById('emogrid').innerHTML = `<div class="wk-pick">${Object.entries(WINKS).map(([k, w]) => `<button type="button" data-act="${k === 'rain' ? 'winkrain' : 'sendwink'}" data-id="${k}"><span>${w.icon}</span>${w.name}</button>`).join('')}</div>`; return; }
+    case 'winkrain': document.getElementById('emogrid').innerHTML = `<p class="note" style="grid-column:1/-1;margin:4px 6px">Elige el emoji que va a llover:</p>${RAIN_CHOICES.map((e) => `<button type="button" data-act="sendrain" data-e="${e}">${e}</button>`).join('')}`; return;
+    case 'sendrain': return sendWink('rain', { emoji: t.dataset.e });
+    case 'sendwink': return sendWink(id);
+    case 'winkplay': { const m = S.msgs.find((x) => String(x.id) === id); if (m) playWink(m.data?.id, m.data, m.sender_id === S.me.id ? '' : prof(m.sender_id).display_name); return; }
+    case 'emotab': { const g = EMOJI_SETS[+t.dataset.i]; document.querySelectorAll('.emo-tabs button').forEach((b) => b.classList.toggle('on', b === t));
       document.getElementById('emogrid').innerHTML = g.list.map((e) => `<button type="button" data-act="emoji" data-e="${e}">${e}</button>`).join(''); document.getElementById('emogrid').scrollTop = 0; return; }
     case 'sticker': document.getElementById('emo').classList.add('hidden'); return sb.from('msn_messages').insert({ conversation_id: S.convId, sender_id: S.me.id, kind: 'sticker', data: { id: 'cascos' } });
     case 'nudge': return sendNudge(S.convId);
