@@ -86,7 +86,38 @@ const BRAND = `<div class="brand"><div style="display:flex;flex-direction:column
 let AC = null;
 function unlockAudio() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch {} }
 document.addEventListener('pointerdown', unlockAudio, { once: false, passive: true });
+function buzz() {
+  // Zumbido propio: traqueteo grave con golpes rápidos y un barrido que baja, ~1 s
+  try {
+    unlockAudio(); if (!AC) return;
+    const t0 = AC.currentTime + 0.02, dur = 1.0;
+    const out = AC.createGain(); out.gain.value = 0.55; out.connect(AC.destination);
+    const comp = AC.createDynamicsCompressor(); comp.connect(out);
+    // cuerpo: dos osciladores desafinados con temblor rápido (efecto "rrrr")
+    [[150, 'sawtooth'], [157, 'square']].forEach(([f, type]) => {
+      const o = AC.createOscillator(), g = AC.createGain(), lfo = AC.createOscillator(), lg = AC.createGain();
+      o.type = type; o.frequency.setValueAtTime(f * 1.25, t0); o.frequency.exponentialRampToValueAtTime(f * 0.7, t0 + dur);
+      lfo.type = 'square'; lfo.frequency.value = 24; lg.gain.value = 0.5;
+      lfo.connect(lg).connect(g.gain);
+      g.gain.setValueAtTime(0.5, t0);
+      const env = AC.createGain(); env.gain.setValueAtTime(0.0001, t0); env.gain.exponentialRampToValueAtTime(0.6, t0 + 0.03);
+      env.gain.setValueAtTime(0.6, t0 + dur - 0.25); env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(env).connect(comp);
+      o.start(t0); lfo.start(t0); o.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05);
+    });
+    // golpes: pequeños "toc" de ruido, como algo que vibra sobre la mesa
+    const len = Math.floor(AC.sampleRate * 0.03), nb = AC.createBuffer(1, len, AC.sampleRate), d = nb.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    for (let k = 0; k < 14; k++) {
+      const src = AC.createBufferSource(), g = AC.createGain(), bp = AC.createBiquadFilter();
+      src.buffer = nb; bp.type = 'bandpass'; bp.frequency.value = 900 - k * 30; bp.Q.value = 1.2;
+      g.gain.value = 0.9 - k * 0.04;
+      src.connect(bp).connect(g).connect(comp); src.start(t0 + k * 0.066);
+    }
+  } catch {}
+}
 function beep(pattern = 'msg') {
+  if (pattern === 'nudge') return buzz();
   try {
     unlockAudio(); if (!AC) return;
     const seq = { msg: [[880, .08], [1320, .1]], nudge: [[300, .12], [200, .12], [300, .12], [200, .2]], warn: [[988, .18], [0, .08], [988, .18], [0, .08], [1319, .35]], alert: [[1200, .25], [600, .25], [1200, .25], [600, .25], [1200, .4]] }[pattern] || [[880, .1]];
@@ -107,7 +138,7 @@ async function init() {
     try { await navigator.serviceWorker.register('sw.js'); } catch (e) { console.warn('sw', e); }
     navigator.serviceWorker.addEventListener('message', (ev) => {
       const d = ev.data || {};
-      if (d.type === 'open' && d.url) { location.hash = new URL(d.url).hash; route(); }
+      if (d.type === 'open' && d.url) { const h = new URL(d.url).hash; const mc = h.match(/#[cr]=([0-9a-f-]{36})/); if (mc && conv(mc[1])) { closeSheet(true); closeOverlay(); openChat(mc[1]).then(() => { if (h.startsWith('#r=')) openCheckin(mc[1]); }); } }
       if (d.type === 'push' && d.payload && (d.payload.kind === 'warn' || d.payload.kind === 'late')) checkMyDue(true);
     });
   }
@@ -133,7 +164,7 @@ async function boot() {
   route();
   setInterval(tick, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadData().then(rerender); checkMyDue(); } });
-  window.addEventListener('hashchange', route);
+  window.addEventListener('popstate', onBack);
 }
 
 async function loadData() {
@@ -209,8 +240,9 @@ function rerender() {
 function route() {
   const h = location.hash;
   const mc = h.match(/#c=([0-9a-f-]{36})/), mr = h.match(/#r=([0-9a-f-]{36})/);
-  if (mr && conv(mr[1])) { openChat(mr[1]).then(() => openCheckin(mr[1])); return; }
-  if (mc && conv(mc[1])) { openChat(mc[1]); return; }
+  if (mr && conv(mr[1])) { history.replaceState({ v: 'main' }, '', location.pathname); openChat(mr[1]).then(() => openCheckin(mr[1])); return; }
+  if (mc && conv(mc[1])) { history.replaceState({ v: 'main' }, '', location.pathname); openChat(mc[1]); return; }
+  history.replaceState({ v: 'main' }, '', location.pathname);
   S.view = 'main'; renderMain();
 }
 
@@ -319,7 +351,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.1</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.2</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
@@ -334,9 +366,13 @@ function dueState(c, m) {
 }
 
 /* ---------- chat ---------- */
-async function openChat(cid) {
+async function openChat(cid, fromBack = false) {
+  const already = S.view === 'chat' && S.convId === cid;
   S.view = 'chat'; S.convId = cid; S.msgs = [];
-  if (location.hash !== '#c=' + cid) history.replaceState(null, '', '#c=' + cid);
+  if (!fromBack) {
+    if (already || history.state?.v === 'chat' || history.state?.v === 'form') history.replaceState({ v: 'chat' }, '', '#c=' + cid);
+    else history.pushState({ v: 'chat' }, '', '#c=' + cid);
+  }
   renderChatShell();
   const { data } = await sb.from('msn_messages').select('*').eq('conversation_id', cid).order('created_at', { ascending: false }).limit(150);
   S.msgs = (data || []).reverse();
@@ -344,7 +380,18 @@ async function openChat(cid) {
   S.unread[cid] = 0;
   sb.rpc('msn_mark_read', { conv: cid });
 }
-function closeChat() { S.view = 'main'; S.convId = null; history.replaceState(null, '', location.pathname); S.tab = 'convs'; renderMain(); }
+function closeChat() { if (history.state?.v === 'chat') { history.back(); return; } showMain(); }
+function showMain() { S.view = 'main'; S.convId = null; S.tab = S.tab === 'more' ? 'more' : 'convs'; history.replaceState({ v: 'main' }, '', location.pathname); renderMain(); }
+function pushForm() { if (history.state?.v === 'form') history.replaceState({ v: 'form' }, '', '#f'); else history.pushState({ v: 'form' }, '', '#f'); }
+// Botón atrás del teléfono: cierra ventanas, vuelve del chat o formulario, y solo sale desde la pantalla principal
+function onBack(e) {
+  if (S.skipPop) { S.skipPop = false; return; }
+  if (document.getElementById('sheet')) { closeSheet(true); return; }
+  if (document.getElementById('wov')) { closeOverlay(); history.pushState(history.state, '', location.href); return; }
+  const st = e.state || {}, mc = location.hash.match(/#c=([0-9a-f-]{36})/);
+  if (st.v === 'chat' && mc && conv(mc[1])) { openChat(mc[1], true); return; }
+  S.view = 'main'; S.convId = null; renderMain();
+}
 function renderChatShell() {
   const c = conv(S.convId); if (!c) return closeChat();
   const ms = S.members.get(c.id) || [];
@@ -462,12 +509,14 @@ async function sendNudge(cid, target = null) {
 }
 function doNudgeFx(self = false) {
   $app.classList.remove('shake'); void $app.offsetWidth; $app.classList.add('shake');
-  if (!self) { beep('nudge'); vib([300, 100, 300, 100, 500]); }
+  buzz(); vib(self ? [150, 60, 150] : [300, 80, 300, 80, 300, 80, 500]);
 }
 
 /* ---------- reportarse ---------- */
 function sheet(html) {
-  closeSheet();
+  const had = !!document.getElementById('sheet');
+  closeSheet(true);
+  if (!had) history.pushState({ ...(history.state || {}), sheet: 1 }, '', location.href);
   const bg = document.createElement('div'); bg.className = 'sheet-bg'; bg.id = 'sheet';
   bg.innerHTML = `<div class="sheet">${html}</div>`;
   bg.addEventListener('click', (e) => { if (e.target === bg) closeSheet(); });
@@ -475,7 +524,17 @@ function sheet(html) {
   document.body.appendChild(bg);
   return bg;
 }
-function closeSheet() { document.getElementById('sheet')?.remove(); }
+// Cierra la ventana sin volver atrás (cuando a continuación se navega a otra pantalla)
+function dropSheet() {
+  closeSheet(true);
+  if (!history.state?.sheet) return Promise.resolve();
+  return new Promise((res) => { S.skipPop = true; const done = () => { window.removeEventListener('popstate', done); setTimeout(res, 0); }; window.addEventListener('popstate', done); history.back(); setTimeout(done, 400); });
+}
+function closeSheet(domOnly = false) {
+  const el = document.getElementById('sheet'); if (!el) return;
+  el.remove();
+  if (!domOnly && history.state?.sheet) { S.skipPop = true; history.back(); }
+}
 function openCheckin(cid) {
   const c = conv(cid); const m = myMember(cid);
   if (!c || !m || !c.checkin_enabled || !m.requires_checkin) return toast('No tienes reporte en esta conversación');
@@ -523,9 +582,11 @@ async function sendCheckin(btn) {
   const obs = document.getElementById('ckobs').value.trim();
   const { error } = await sb.rpc('msn_checkin', { conv: bg._cid, p_answers: bg._ans, p_observation: obs, p_location: bg._loc.name });
   if (error) { err(errMsg(error)); btn.disabled = false; btn.textContent = 'Reintentar'; return; }
-  closeSheet(); toast('✅ Reporte enviado'); vib(80);
+  const goChat = S.view !== 'chat' || S.convId !== bg._cid;
+  if (goChat) await dropSheet(); else closeSheet();
+  toast('✅ Reporte enviado'); vib(80);
   S.dismissed = {};
-  if (S.view !== 'chat' || S.convId !== bg._cid) openChat(bg._cid);
+  if (goChat) openChat(bg._cid);
 }
 
 /* ---------- aviso en pantalla (app abierta) ---------- */
@@ -615,7 +676,7 @@ function openStatus() {
 
 /* ---------- administración ---------- */
 async function openUsers() {
-  S.view = 'form';
+  S.view = 'form'; pushForm();
   const list = [...S.profiles.values()].sort((a, b) => a.display_name.localeCompare(b.display_name));
   $app.innerHTML = `<header class="shdr"><button class="ib" data-act="home">${I.back}</button><div class="t"><b>Usuarios</b><span>${list.length} en total</span></div></header>
     <div class="scroll">${list.map((p) => `<button class="row" data-act="edituser" data-id="${p.id}" style="${p.active ? '' : 'opacity:.5'}">${avatar(p)}<span class="grow"><span class="nm">${esc(p.display_name)}${p.role === 'admin' ? ' <span class="chip b">Admin</span>' : ''}</span><span class="st">usuario: <b>${esc(p.username)}</b>${p.area ? ' · ' + esc(p.area) : ''}${p.active ? '' : ' · desactivado'}</span></span></button>`).join('')}<div style="height:80px"></div></div>
@@ -648,11 +709,11 @@ function userForm(p = null) {
       if (f.pass.value) { const { error: e2 } = await sb.rpc('msn_admin_set_password', { p_user: p.id, p_password: f.pass.value }); if (e2) return err(errMsg(e2)); }
       toast('Cambios guardados');
     }
-    closeSheet(); await loadData(); openUsers();
+    await dropSheet(); await loadData(); openUsers();
   };
 }
 function convForm(c = null) {
-  S.view = 'form';
+  S.view = 'form'; pushForm();
   const ms = c ? (S.members.get(c.id) || []) : [];
   const people = [...S.profiles.values()].filter((p) => p.active).sort((a, b) => a.display_name.localeCompare(b.display_name));
   const st = { checkin: c ? c.checkin_enabled : true, interval: c?.checkin_interval_min || 60, warn: c?.warn_before_min || 5, locs: JSON.parse(JSON.stringify(c ? locationsOf(c) : DEFAULT_LOCATIONS)) };
@@ -712,7 +773,7 @@ function convForm(c = null) {
     if (!confirm(`¿Eliminar "${c.title}" con todos sus mensajes y reportes? No se puede deshacer.`)) return;
     const { error } = await sb.from('msn_conversations').delete().eq('id', c.id);
     if (error) return toast(errMsg(error));
-    toast('Conversación eliminada'); await loadData(); S.tab = 'convs'; history.replaceState(null, '', location.pathname); renderMain();
+    toast('Conversación eliminada'); await loadData(); S.tab = 'convs'; showMain();
   };
   document.getElementById('csave').onclick = async (ev) => {
     const btn = ev.currentTarget; const errEl = document.getElementById('cerr');
@@ -797,13 +858,13 @@ async function onClick(e) {
   switch (a) {
     case 'open': return openChat(id);
     case 'back': return closeChat();
-    case 'home': S.view = 'main'; history.replaceState(null, '', location.pathname); return renderMain();
-    case 'backchat': return openChat(S.convId);
+    case 'home': if (history.state?.v === 'form') return history.back(); return showMain();
+    case 'backchat': if (history.state?.v === 'form') return history.back(); return openChat(S.convId);
     case 'tabconvs': S.tab = 'convs'; return renderMain();
     case 'contact': { const p = prof(id); const shared = S.convs.filter((c) => (S.members.get(c.id) || []).some((m) => m.user_id === id));
       return sheet(`<header class="shdr"><button class="ib" data-act="closesheet">${I.close}</button><div class="t"><b>${esc(p.display_name)}</b><span>${STATUS[p.status]}${p.area ? ' · ' + esc(p.area) : ''}</span></div></header>
         <div class="menu">${p.personal_message ? `<p style="padding:6px 18px;margin:0;color:#0a3fa8;font-style:italic">"${esc(p.personal_message)}"</p>` : ''}${shared.map((c) => `<button data-act="open2" data-id="${c.id}">${I.chat(22, '#1a5fd0')} Abrir ${esc(c.title)}</button>`).join('') || '<p class="note" style="padding:10px 18px">No comparten conversaciones todavía.</p>'}${isAdmin() ? `<button data-act="edituser" data-id="${id}">Editar usuario</button>` : ''}</div>`); }
-    case 'open2': closeSheet(); return openChat(id);
+    case 'open2': await dropSheet(); return openChat(id);
     case 'status': return openStatus();
     case 'setstatus': await sb.rpc('msn_update_me', { p_status: t.dataset.v }); S.me.status = t.dataset.v; closeSheet(); return S.view === 'main' && renderMain();
     case 'push': if (S.pushOn) { await sb.rpc('msn_test_push'); return toast('Notificación de prueba enviada'); } return enablePush();
@@ -811,11 +872,11 @@ async function onClick(e) {
     case 'users': return openUsers();
     case 'newuser': return isAdmin() ? userForm() : null;
     case 'noop-add': return toast('Los usuarios los crea el administrador');
-    case 'edituser': closeSheet(); return userForm(prof(id));
+    case 'edituser': await dropSheet(); return userForm(prof(id));
     case 'newconv': return convForm();
-    case 'editconv': closeSheet(); return convForm(conv(S.convId));
+    case 'editconv': await dropSheet(); return convForm(conv(S.convId));
     case 'convmenu': return convMenu();
-    case 'people': closeSheet(); return peopleSheet();
+    case 'people': await dropSheet(); return peopleSheet();
     case 'member': return memberMenu(id);
     case 'password': return changePassword();
     case 'logout': return logout();
@@ -828,11 +889,11 @@ async function onClick(e) {
     case 'nudgequick': { const cs = S.convs.filter((c) => myMember(c.id)); if (!cs.length) return toast('No tienes conversaciones');
       if (cs.length === 1) return openChat(cs[0].id).then(() => sendNudge(cs[0].id));
       return sheet(`<header class="shdr"><button class="ib" data-act="closesheet">${I.close}</button><div class="t"><b>Enviar zumbido a…</b></div></header><div class="menu">${cs.map((c) => `<button data-act="nudgeconv" data-id="${c.id}">${I.bolt(22)} ${esc(c.title)}</button>`).join('')}</div>`); }
-    case 'nudgeconv': closeSheet(); await openChat(id); return sendNudge(id);
+    case 'nudgeconv': await dropSheet(); await openChat(id); return sendNudge(id);
     case 'reportquick': { const cs = myCheckinConvs(); if (!cs.length) return toast('No tienes reportes asignados');
       if (cs.length === 1) { await openChat(cs[0].id); return openCheckin(cs[0].id); }
       return sheet(`<header class="shdr"><button class="ib" data-act="closesheet">${I.close}</button><div class="t"><b>Reportarme en…</b></div></header><div class="menu">${cs.map((c) => `<button data-act="reportconv" data-id="${c.id}">${I.clock(22, '#1a5fd0')} ${esc(c.title)}</button>`).join('')}</div>`); }
-    case 'reportconv': closeSheet(); await openChat(id); return openCheckin(id);
+    case 'reportconv': await dropSheet(); await openChat(id); return openCheckin(id);
     case 'checkin': return openCheckin(S.convId);
     case 'pick': { const box = t.parentElement, bg = document.getElementById('sheet'); [...box.children].forEach((x) => x.classList.toggle('on', x === t)); bg._ans[bg._loc.items[+box.dataset.k].label] = t.dataset.v; return; }
     case 'loc': return setCheckinLoc(document.getElementById('sheet'), +t.dataset.i);
