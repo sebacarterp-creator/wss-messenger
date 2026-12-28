@@ -1,5 +1,5 @@
 // WSS Messenger — service worker: notificaciones push y caché básica
-const CACHE = 'wss-messenger-v9';
+const CACHE = 'wss-messenger-v10';
 const SHELL = ['./', './index.html', './app.js', './manifest.webmanifest', './icons/icon-192.png', './icons/logo.svg', './icons/badge-96.png'];
 
 self.addEventListener('install', (e) => {

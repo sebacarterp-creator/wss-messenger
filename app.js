@@ -360,7 +360,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.8</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.9</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
@@ -492,17 +492,35 @@ function msgHtml(m, c) {
   }
   let inner;
   if (m.kind === 'checkin') {
-    const ans = m.data?.answers || {}, risk = !!m.data?.risk;
-    const locs = locationsOf(c), loc = locs.find((l) => l.name === m.data?.location);
+    const d = m.data || {}, ans = d.answers || {}, prev = d.prev || {}, risk = !!d.risk;
+    const locs = locationsOf(c), loc = locs.find((l) => l.name === d.location);
     const items = loc ? loc.items : (locs.length === 1 ? locs[0].items : []);
-    const lines = items.map((it) => ans[it.label] != null ? `<span>${esc(it.label)}: ${fmtAnswer(it, ans[it.label])}</span>` : '').join('');
-    const extra = Object.keys(ans).filter((k) => !items.find((i) => i.label === k)).map((k) => `<span>${esc(k)}: <b>${ans[k] === 'no' ? '<span class="bad">No</span>' : ans[k] === 'ok' ? '<span class="ok">OK</span>' : esc(ans[k])}</b></span>`).join('');
-    const where = m.data?.location ? `<span style="font-weight:700">📍 ${esc(m.data.location)}</span>` : '';
-    const nxt = m.data?.next_due_at ? `<span class="note" style="font-size:12px">⏱️ Próximo reporte ${hhmm(m.data.next_due_at)}</span>` : '';
-    const ack = m.data?.ack_by ? `<span class="ack">${I.dcheck} Recibido por ${esc(m.data.ack_by)} ${hhmm(m.data.ack_at)}</span>`
-      : (isSup(c.id) && !mine ? `<button class="ackbtn" data-act="ack" data-id="${m.data?.checkin_id}">Marcar recibido</button>` : '');
-    inner = `<div class="card ${risk ? 'risk' : ''}"><div class="ch">${risk ? I.warn : I.check()}<span style="flex:1">Reporte · ${esc(p.display_name)}</span><span style="font-size:12px;font-weight:600">${hhmm(m.created_at)}</span></div>
-      <div class="cb">${where}${m.data?.area && m.data.area !== m.data?.location ? `<span style="color:#555">${esc(m.data.area)}</span>` : ''}${m.data?.first ? '<span class="chip b" style="align-self:flex-start">Inicio de turno</span>' : ''}${lines}${extra}${m.body ? `<span style="margin-top:3px"><b>Obs:</b> ${esc(m.body)}</span>` : ''}${m.data?.late ? '<span class="bad" style="font-size:12px">Reportado con atraso</span>' : ''}${nxt}${ack}</div></div>`;
+    const when = new Date(m.created_at), hr = when.getHours(), turno = hr >= 8 && hr < 20 ? 1 : 2;
+    const fecha = when.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-');
+    const icon = (it, v) => it.type === 'number' ? '📊' : /riesgo/i.test(it.label) ? (v === 'no' ? '🛑' : '✅') : /comunicaci|internet|señal|radio/i.test(it.label) ? '📶' : '⚙️';
+    const trend = (it) => {
+      if (it.type !== 'number') return '';
+      const now = parseFloat(String(ans[it.label]).replace(',', '.')), was = parseFloat(String(prev[it.label] ?? '').replace(',', '.'));
+      if (isNaN(now) || isNaN(was)) return '';
+      const df = Math.round((now - was) * 100) / 100;
+      if (df === 0) return ' <span class="note" style="font-size:12px">= igual que el anterior</span>';
+      return ` <span style="font-size:12px;font-weight:800;color:${df > 0 ? '#b45309' : '#0b6bcb'}">${df > 0 ? '↑ +' : '↓ '}${String(df).replace('.', ',')}${it.unit ? ' ' + esc(it.unit) : ''}</span>`;
+    };
+    const row = (ic, html) => `<span style="display:flex;gap:6px;align-items:flex-start"><span style="flex:none;width:20px;text-align:center">${ic}</span><span style="min-width:0">${html}</span></span>`;
+    const lines = items.map((it) => ans[it.label] != null ? row(icon(it, ans[it.label]), `${esc(it.label)}: ${fmtAnswer(it, ans[it.label])}${trend(it)}`) : '').join('');
+    const extra = Object.keys(ans).filter((k) => !items.find((i) => i.label === k)).map((k) => row('⚙️', `${esc(k)}: <b>${ans[k] === 'no' ? '<span class="bad">No</span>' : ans[k] === 'ok' ? '<span class="ok">OK</span>' : esc(ans[k])}</b>`)).join('');
+    const area = d.location ? (d.area && d.area !== d.location ? `${esc(d.area)} <span class="note">(${esc(d.location)})</span>` : esc(d.location)) : esc(d.area || '');
+    const status = d.first ? '<span class="chip b">Inicio de turno</span>' : d.late ? `<span class="chip r">Atrasado${d.late_min ? ' ' + d.late_min + ' min' : ''}</span>` : '<span class="chip g">A tiempo</span>';
+    const nxt = d.next_due_at ? row('⏱️', `Próximo reporte: <b>${hhmm(d.next_due_at)}</b>`) : '';
+    const ack = d.ack_by ? `<span class="ack">${I.dcheck} Recibido por ${esc(d.ack_by)} ${hhmm(d.ack_at)}</span>`
+      : (isSup(c.id) && !mine ? `<button class="ackbtn" data-act="ack" data-id="${d.checkin_id}">Marcar recibido</button>` : '');
+    inner = `<div class="card ${risk ? 'risk' : ''}"><div class="ch" style="flex-direction:column;align-items:flex-start;gap:3px">
+        <span style="display:flex;align-items:center;gap:6px;width:100%">${risk ? I.warn : I.check()}<span style="flex:1;font-size:13px;letter-spacing:.01em">REPORTE TRABAJO EN SOLITARIO</span></span>
+        <span style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"><span class="chip b">TURNO ${turno}</span>${d.n ? `<span class="chip b">Reporte ${d.n} de hoy</span>` : ''}${status}</span></div>
+      <div class="cb">
+        ${row('📅', `Fecha: <b>${fecha}</b>`)}${row('🕒', `Hora: <b>${hhmm(m.created_at)} hrs</b>`)}
+        ${row('👷', `Trabajador: <b>${esc(p.display_name)}</b>`)}${area ? row('📍', `Área: ${area}`) : ''}
+        ${lines}${extra}${m.body ? row('📝', `Obs: ${esc(m.body)}`) : ''}${nxt}${ack}</div></div>`;
   } else if (m.kind === 'sticker') {
     inner = `<div style="display:flex;align-items:flex-end;gap:6px"><img class="sticker" src="icons/logo.svg" alt="sticker"><span class="tm" style="float:none">${hhmm(m.created_at)}</span></div>`;
   } else {
