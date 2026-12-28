@@ -170,7 +170,7 @@ async function boot() {
   refreshPushState(true);
   route();
   setInterval(tick, 15000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadData().then(rerender); checkMyDue(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadData().then(rerender); checkMyDue(); refreshPushState(true); } });
   window.addEventListener('popstate', onBack);
 }
 
@@ -360,7 +360,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.9</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.0</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
@@ -674,17 +674,26 @@ function b64ToU8(b64) { const p = '='.repeat((4 - (b64.length % 4)) % 4); const 
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 async function refreshPushState(silent) {
+  // Revisa que este teléfono siga registrado para notificaciones. Si el servidor ya no tiene su registro
+  // (porque el servicio de notificaciones lo dio por vencido), pide uno nuevo automáticamente.
   try {
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || Notification.permission !== 'granted') { S.pushOn = false; return; }
     const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
-    if (sub) { await saveSub(sub); S.pushOn = true; } else if (silent) { await enablePush(true); }
-  } catch (e) { console.warn(e); }
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      const { data, error } = await sb.from('msn_push_subscriptions').select('id').eq('endpoint', sub.endpoint).maybeSingle();
+      if (!error && !data) { try { await sub.unsubscribe(); } catch {} sub = null; }
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUBLIC) });
+    await saveSub(sub);
+    S.pushOn = true;
+  } catch (e) { console.warn('push', e); }
   if (S.view === 'main') renderMain();
 }
 async function saveSub(sub) {
   const j = sub.toJSON();
-  await sb.from('msn_push_subscriptions').upsert({ user_id: S.me.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_agent: navigator.userAgent.slice(0, 200) }, { onConflict: 'endpoint' });
+  const { error } = await sb.from('msn_push_subscriptions').upsert({ user_id: S.me.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_agent: navigator.userAgent.slice(0, 200) }, { onConflict: 'endpoint' });
+  if (error) throw error;
 }
 async function enablePush(quiet = false) {
   if (isIOS() && !isStandalone()) { if (!quiet) showInstall(); return; }
@@ -914,7 +923,7 @@ async function onClick(e) {
     case 'open2': await dropSheet(); return openChat(id);
     case 'status': return openStatus();
     case 'setstatus': await sb.rpc('msn_update_me', { p_status: t.dataset.v }); S.me.status = t.dataset.v; closeSheet(); return S.view === 'main' && renderMain();
-    case 'push': if (S.pushOn) { await sb.rpc('msn_test_push'); return toast('Notificación de prueba enviada'); } return enablePush();
+    case 'push': if (S.pushOn) { await refreshPushState(true); await sb.rpc('msn_test_push'); return toast('Notificación de prueba enviada'); } return enablePush();
     case 'install': return showInstall();
     case 'users': return openUsers();
     case 'newuser': return isAdmin() ? userForm() : null;
