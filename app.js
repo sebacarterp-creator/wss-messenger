@@ -87,32 +87,18 @@ let AC = null;
 function unlockAudio() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch {} }
 document.addEventListener('pointerdown', unlockAudio, { once: false, passive: true });
 function buzz() {
-  // Zumbido propio: traqueteo grave con golpes rápidos y un barrido que baja, ~1 s
+  // Zumbido "Rebote x2": sonido que sube y baja rápido, 3 rebotes, repetido dos veces
   try {
     unlockAudio(); if (!AC) return;
-    const t0 = AC.currentTime + 0.02, dur = 1.0;
-    const out = AC.createGain(); out.gain.value = 0.55; out.connect(AC.destination);
-    const comp = AC.createDynamicsCompressor(); comp.connect(out);
-    // cuerpo: dos osciladores desafinados con temblor rápido (efecto "rrrr")
-    [[150, 'sawtooth'], [157, 'square']].forEach(([f, type]) => {
-      const o = AC.createOscillator(), g = AC.createGain(), lfo = AC.createOscillator(), lg = AC.createGain();
-      o.type = type; o.frequency.setValueAtTime(f * 1.25, t0); o.frequency.exponentialRampToValueAtTime(f * 0.7, t0 + dur);
-      lfo.type = 'square'; lfo.frequency.value = 24; lg.gain.value = 0.5;
-      lfo.connect(lg).connect(g.gain);
-      g.gain.setValueAtTime(0.5, t0);
-      const env = AC.createGain(); env.gain.setValueAtTime(0.0001, t0); env.gain.exponentialRampToValueAtTime(0.6, t0 + 0.03);
-      env.gain.setValueAtTime(0.6, t0 + dur - 0.25); env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      o.connect(g).connect(env).connect(comp);
-      o.start(t0); lfo.start(t0); o.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05);
-    });
-    // golpes: pequeños "toc" de ruido, como algo que vibra sobre la mesa
-    const len = Math.floor(AC.sampleRate * 0.03), nb = AC.createBuffer(1, len, AC.sampleRate), d = nb.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-    for (let k = 0; k < 14; k++) {
-      const src = AC.createBufferSource(), g = AC.createGain(), bp = AC.createBiquadFilter();
-      src.buffer = nb; bp.type = 'bandpass'; bp.frequency.value = 900 - k * 30; bp.Q.value = 1.2;
-      g.gain.value = 0.9 - k * 0.04;
-      src.connect(bp).connect(g).connect(comp); src.start(t0 + k * 0.066);
+    const comp = AC.createDynamicsCompressor(), vol = AC.createGain(); vol.gain.value = 0.6; comp.connect(vol).connect(AC.destination);
+    const t0 = AC.currentTime + 0.02;
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) {
+      const t = t0 + r * 0.82 + i * 0.22;
+      const o = AC.createOscillator(); o.type = 'square';
+      o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(720, t + 0.09); o.frequency.exponentialRampToValueAtTime(240, t + 0.19);
+      const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+      const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.45, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      o.connect(lp).connect(g).connect(comp); o.start(t); o.stop(t + 0.25);
     }
   } catch {}
 }
@@ -351,7 +337,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.3</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.4</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
