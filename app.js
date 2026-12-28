@@ -54,9 +54,47 @@ const prof = (id) => S.profiles.get(id) || { display_name: 'Usuario', avatar_col
 const conv = (id) => S.convs.find((c) => c.id === id);
 const myMember = (cid) => (S.members.get(cid) || []).find((m) => m.user_id === S.me.id);
 const isSup = (cid) => isAdmin() || !!myMember(cid)?.is_supervisor;
-function avatar(p, cls = 'av') {
+function avBg(p) {
   const c = p.avatar_color || '#5fb2f0';
-  return `<div class="${cls}" style="background:linear-gradient(160deg,${c}55 0%,${c} 100%)">${esc(initials(p.display_name))}</div>`;
+  return p.avatar_data && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.avatar_data)
+    ? `background:url(${p.avatar_data}) center/cover no-repeat` : `background:linear-gradient(160deg,${c}55 0%,${c} 100%)`;
+}
+const avTxt = (p) => p.avatar_data ? '' : esc(initials(p.display_name));
+function avatar(p, cls = 'av') {
+  return `<div class="${cls}" style="${avBg(p)}">${avTxt(p)}</div>`;
+}
+function photoToData(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { const S2 = 160, cv = document.createElement('canvas'); cv.width = cv.height = S2;
+      const m = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - m) / 2, sy = (img.naturalHeight - m) / 2;
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, S2, S2); g.drawImage(img, sx, sy, m, m, 0, 0, S2, S2);
+      URL.revokeObjectURL(url); let q = 0.82, d = cv.toDataURL('image/jpeg', q); while (d.length > 60000 && q > 0.4) { q -= 0.1; d = cv.toDataURL('image/jpeg', q); } res(d); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('No se pudo leer la foto')); };
+    img.src = url;
+  });
+}
+function photoSheet(uid) {
+  const p = uid === S.me.id ? S.me : prof(uid);
+  sheet(`<header class="shdr"><button class="ib" data-act="closesheet">${I.close}</button><div class="t"><b>Foto de perfil</b><span>${esc(p.display_name)}</span></div></header>
+    <div class="form" style="background:#f3f7fc;align-items:center;text-align:center">
+      <div class="ph-big" style="${avBg(p)}">${avTxt(p)}</div>
+      <label class="btn-b" style="display:flex;align-items:center;justify-content:center;width:100%;color:#fff">📷 Elegir o tomar foto<input type="file" accept="image/*" id="phin" hidden></label>
+      ${p.avatar_data ? `<button class="btn-r" type="button" data-act="photodel" data-id="${p.id}" style="width:100%">Quitar foto</button>` : ''}
+      <p class="note">Se recorta cuadrada y se achica para que cargue rápido.</p>
+    </div>`);
+  document.getElementById('phin').onchange = async (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    try { const d = await photoToData(f); await savePhoto(p.id, d); } catch (er) { toast(er.message || 'No se pudo guardar la foto'); }
+  };
+}
+async function savePhoto(uid, d) {
+  const { error } = await sb.rpc('msn_set_avatar', { p_user: uid, p_data: d });
+  if (error) return toast(errMsg(error));
+  if (uid === S.me.id) S.me.avatar_data = d;
+  const q = S.profiles.get(uid); if (q) q.avatar_data = d;
+  toast(d ? 'Foto actualizada' : 'Foto quitada'); await dropSheet();
+  if (S.view === 'main') renderMain(); else if (S.view === 'chat') { renderMessages(true); renderStrip(); }
 }
 function toast(msg, ms = 2600) {
   const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
@@ -365,7 +403,7 @@ function headerBig() {
   const me = S.me;
   return `<header class="hdr"><div class="sw1"></div><div class="sw2"></div>
     <div class="hdr-top">
-      <div class="me-av"><div style="background:linear-gradient(160deg,${me.avatar_color}55,${me.avatar_color})">${esc(initials(me.display_name))}</div><span class="dot d-${me.status}"></span></div>
+      <div class="me-av" data-act="photo" data-id="${me.id}"><div style="${avBg(me)}">${avTxt(me)}</div><span class="dot d-${me.status}"></span></div>
       ${BRAND}
     </div>
     <div class="me-row">
@@ -433,6 +471,7 @@ function convsHtml() {
 function moreHtml() {
   const it = (act, label, sub = '') => `<button class="row" data-act="${act}" style="padding:14px 16px"><span class="grow"><span class="nm" style="font-size:17px">${label}</span>${sub ? `<span class="st" style="white-space:normal">${sub}</span>` : ''}</span></button>`;
   return `<h2 class="sec">Más opciones</h2>
+    ${it('photo', 'Mi foto de perfil', S.me.avatar_data ? 'Cambiar o quitar tu foto' : 'Agrega una foto para que te reconozcan')}
     ${it('status', 'Cambiar mi estado', STATUS[S.me.status])}
     ${it('push', S.pushOn ? 'Notificaciones activadas ✓' : 'Activar notificaciones', S.pushOn ? 'Toca para enviar una notificación de prueba' : 'Necesarias para el aviso de reporte con el teléfono bloqueado')}
     ${it('install', 'Cómo instalar la app', 'Android y iPhone')}
@@ -440,7 +479,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.7</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.8</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
@@ -534,7 +573,7 @@ function renderStrip() {
   el.innerHTML = ms.map((m) => {
     const p = prof(m.user_id), st = dueState(c, m);
     return `<button class="sp" data-act="member" data-id="${m.user_id}" style="color:${st.color}">
-      <div class="sa" style="background:linear-gradient(160deg,${p.avatar_color}55,${p.avatar_color});box-shadow:0 0 0 2.5px ${st.ring}">${esc(initials(p.display_name))}</div>
+      <div class="sa" style="${avBg(p)};box-shadow:0 0 0 2.5px ${st.ring}">${avTxt(p)}</div>
       <span class="nm2">${esc(p.display_name.split(' ')[0])}</span>${st.label}</button>`;
   }).join('');
 }
@@ -870,6 +909,7 @@ function userForm(p = null) {
       <label class="fld">${p ? 'Nueva contraseña (dejar vacío para no cambiar)' : 'Contraseña'}<input name="pass" ${p ? '' : 'required'} minlength="6" placeholder="mínimo 6 caracteres"></label>
       <label class="fld">Rol<select name="role" ${p?.id === S.me.id ? 'disabled' : ''}><option value="worker" ${p?.role !== 'admin' ? 'selected' : ''}>Trabajador</option><option value="admin" ${p?.role === 'admin' ? 'selected' : ''}>Administrador</option></select></label>
       ${p && p.id !== S.me.id ? `<label class="tog"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> Usuario activo (puede entrar)</label>` : ''}
+      ${p ? `<button class="btn-o" type="button" data-act="photo" data-id="${p.id}">📷 ${p.avatar_data ? 'Cambiar o quitar foto' : 'Ponerle foto de perfil'}</button>` : ''}
       <div class="err" id="uerr"></div>
       <button class="btn-b" type="submit">${p ? 'Guardar cambios' : 'Crear usuario'}</button>
     </form>`);
@@ -1060,6 +1100,8 @@ async function onClick(e) {
     case 'password': return changePassword();
     case 'logout': return logout();
     case 'closesheet': return closeSheet();
+    case 'photo': { const uid = id || S.me.id; if (document.querySelector('.sheet')) await dropSheet(); return photoSheet(uid); }
+    case 'photodel': return savePhoto(id, null);
     case 'emo': return document.getElementById('emo').classList.toggle('hidden');
     case 'emoji': { const i = document.getElementById('cin'); i.value += t.dataset.e; return; }
     case 'winktab': { document.querySelectorAll('.emo-tabs button').forEach((b) => b.classList.toggle('on', b === t));
