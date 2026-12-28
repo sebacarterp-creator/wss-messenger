@@ -9,6 +9,17 @@ const DEFAULT_ITEMS = [
   { label: 'Cortador 14', ok: 'Operativo', no: 'Con falla' },
   { label: 'Condiciones de riesgo', ok: 'Sin riesgos', no: 'Hay riesgo' },
 ];
+const DEFAULT_LOCATIONS = [
+  { name: 'Sewell · Cortador 14', area: 'Planta Sewell · Molienda · REP', items: [
+    { type: 'choice', label: 'Estado planta', ok: 'Operativa', no: 'Detenida' },
+    { type: 'choice', label: 'Estado Cortador 14', ok: 'Operativo', no: 'Con falla' },
+    { type: 'choice', label: 'Condiciones de riesgo', ok: 'Sin riesgos', no: 'Hay riesgo' }] },
+  { name: 'Cascada Barahona', area: 'Cascada Barahona', items: [
+    { type: 'choice', label: 'Estado del cortador', ok: 'Operativo', no: 'Con falla' },
+    { type: 'choice', label: 'Condiciones de riesgo', ok: 'Sin riesgos', no: 'Hay riesgo' },
+    { type: 'choice', label: 'Comunicación e internet', ok: 'Con comunicación', no: 'Sin comunicación' },
+    { type: 'number', label: 'Nivel de canal', unit: 'cm' }] },
+];
 const EMOJIS = ['😀', '😉', '😎', '❤️', '👍', '😮', '😂', '🙏'];
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, storageKey: 'wss-messenger-auth', autoRefreshToken: true } });
@@ -308,7 +319,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.0</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.1</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
@@ -371,7 +382,7 @@ function renderRepbar() {
   const m = myMember(c.id);
   if (!c.checkin_enabled || !m || !m.requires_checkin) { el.innerHTML = ''; return; }
   if (!m.on_shift) {
-    el.innerHTML = `<div class="repbar"><button class="btn-b" style="flex:1" data-act="startshift">Iniciar mi turno</button></div>`;
+    el.innerHTML = `<div class="repbar"><button class="btn-g" data-act="checkin">${I.check('#fff')} <span style="display:flex;flex-direction:column;line-height:1.1">Hacer mi primer reporte<span style="font-size:12px;font-weight:700;opacity:.9">tu horario parte con este reporte</span></span></button></div>`;
   } else {
     const st = dueState(c, m);
     const sub = st.cls === 'r' ? '<span style="font-size:12px;font-weight:700;opacity:.9">¡Atrasado!</span>' : `<span style="font-size:12px;font-weight:700;opacity:.9">vence ${hhmm(m.next_due_at)}</span>`;
@@ -379,6 +390,15 @@ function renderRepbar() {
   }
 }
 function itemsOf(c) { return Array.isArray(c.checkin_items) && c.checkin_items.length ? c.checkin_items : DEFAULT_ITEMS; }
+// Lugares desde donde se puede reportar; cada uno con sus propios campos
+function locationsOf(c) {
+  if (Array.isArray(c.checkin_locations) && c.checkin_locations.length) return c.checkin_locations;
+  return [{ name: c.title, area: '', items: itemsOf(c).map((i) => ({ type: 'choice', ...i })) }];
+}
+function fmtAnswer(it, v) {
+  if (it.type === 'number') return v === '' || v == null ? '—' : `${esc(v)}${it.unit ? ' ' + esc(it.unit) : ''}`;
+  return v === 'no' ? `<span class="bad">${esc(it.no)}</span>` : `<span class="ok">${esc(it.ok)}</span>`;
+}
 function msgHtml(m, c) {
   const mine = m.sender_id === S.me.id, p = prof(m.sender_id);
   if (m.kind === 'system') return `<div class="sys">${esc(m.body)} · ${hhmm(m.created_at)}</div>`;
@@ -396,13 +416,17 @@ function msgHtml(m, c) {
   }
   let inner;
   if (m.kind === 'checkin') {
-    const ans = m.data?.answers || {}, items = itemsOf(c), risk = !!m.data?.risk;
-    const lines = items.map((it) => ans[it.label] ? `<span>${esc(it.label)}: <span class="${ans[it.label] === 'no' ? 'bad' : 'ok'}">${esc(ans[it.label] === 'no' ? it.no : it.ok)}</span></span>` : '').join('');
-    const extra = Object.keys(ans).filter((k) => !items.find((i) => i.label === k)).map((k) => `<span>${esc(k)}: <span class="${ans[k] === 'no' ? 'bad' : 'ok'}">${ans[k] === 'no' ? 'No' : 'OK'}</span></span>`).join('');
+    const ans = m.data?.answers || {}, risk = !!m.data?.risk;
+    const locs = locationsOf(c), loc = locs.find((l) => l.name === m.data?.location);
+    const items = loc ? loc.items : (locs.length === 1 ? locs[0].items : []);
+    const lines = items.map((it) => ans[it.label] != null ? `<span>${esc(it.label)}: ${fmtAnswer(it, ans[it.label])}</span>` : '').join('');
+    const extra = Object.keys(ans).filter((k) => !items.find((i) => i.label === k)).map((k) => `<span>${esc(k)}: <b>${ans[k] === 'no' ? '<span class="bad">No</span>' : ans[k] === 'ok' ? '<span class="ok">OK</span>' : esc(ans[k])}</b></span>`).join('');
+    const where = m.data?.location ? `<span style="font-weight:700">📍 ${esc(m.data.location)}</span>` : '';
+    const nxt = m.data?.next_due_at ? `<span class="note" style="font-size:12px">⏱️ Próximo reporte ${hhmm(m.data.next_due_at)}</span>` : '';
     const ack = m.data?.ack_by ? `<span class="ack">${I.dcheck} Recibido por ${esc(m.data.ack_by)} ${hhmm(m.data.ack_at)}</span>`
       : (isSup(c.id) && !mine ? `<button class="ackbtn" data-act="ack" data-id="${m.data?.checkin_id}">Marcar recibido</button>` : '');
     inner = `<div class="card ${risk ? 'risk' : ''}"><div class="ch">${risk ? I.warn : I.check()}<span style="flex:1">Reporte · ${esc(p.display_name)}</span><span style="font-size:12px;font-weight:600">${hhmm(m.created_at)}</span></div>
-      <div class="cb">${m.data?.area ? `<span style="color:#555">${esc(m.data.area)}</span>` : ''}${lines}${extra}${m.body ? `<span style="margin-top:3px"><b>Obs:</b> ${esc(m.body)}</span>` : ''}${m.data?.late ? '<span class="bad" style="font-size:12px">Reportado con atraso</span>' : ''}${ack}</div></div>`;
+      <div class="cb">${where}${m.data?.area && m.data.area !== m.data?.location ? `<span style="color:#555">${esc(m.data.area)}</span>` : ''}${m.data?.first ? '<span class="chip b" style="align-self:flex-start">Inicio de turno</span>' : ''}${lines}${extra}${m.body ? `<span style="margin-top:3px"><b>Obs:</b> ${esc(m.body)}</span>` : ''}${m.data?.late ? '<span class="bad" style="font-size:12px">Reportado con atraso</span>' : ''}${nxt}${ack}</div></div>`;
   } else if (m.kind === 'sticker') {
     inner = `<div style="display:flex;align-items:flex-end;gap:6px"><img class="sticker" src="icons/logo.svg" alt="sticker"><span class="tm" style="float:none">${hhmm(m.created_at)}</span></div>`;
   } else {
@@ -456,30 +480,49 @@ function openCheckin(cid) {
   const c = conv(cid); const m = myMember(cid);
   if (!c || !m || !c.checkin_enabled || !m.requires_checkin) return toast('No tienes reporte en esta conversación');
   closeOverlay();
-  const items = itemsOf(c);
-  const ans = {}; items.forEach((it) => (ans[it.label] = 'ok'));
-  const bg = sheet(`<header class="shdr"><button class="ib" data-act="closesheet">${I.close}</button><div class="t"><b>Reportarme</b><span>${esc(c.title)}</span></div></header>
+  const locs = locationsOf(c);
+  const pre = locs.find((l) => l.name === m.last_location) || (locs.length === 1 ? locs[0] : null);
+  const bg = sheet(`<header class="shdr"><button class="ib" data-act="closesheet">${I.close}</button><div class="t"><b>${m.on_shift ? 'Reportarme' : 'Mi primer reporte'}</b><span>${esc(c.title)}</span></div></header>
     <div class="form" style="background:#f3f7fc">
       <div class="box" style="background:linear-gradient(180deg,#e3eefc,#d4e5fa);border-color:#b6cdee">
         <b style="font-size:17px">${esc(S.me.display_name)}</b>
-        ${m.area || S.me.area ? `<span>${esc(m.area || S.me.area)}</span>` : ''}
-        <span>${new Date().toLocaleDateString('es-CL')} · <b id="cknow">${hhmm(new Date())}</b> (hora automática)</span>
+        <span>${new Date().toLocaleDateString('es-CL')} · <b>${hhmm(new Date())}</b> (hora automática)</span>
+        ${m.on_shift ? '' : `<span class="note">Con este reporte parte tu turno: el siguiente te tocará a las <b>${hhmm(new Date(Date.now() + c.checkin_interval_min * 60000))}</b>.</span>`}
       </div>
-      ${items.map((it, i) => `<div class="box"><h3 style="font-size:16px;color:var(--ink)">${esc(it.label)}</h3><div class="pick" data-i="${i}">
-        <button type="button" class="ok on" data-act="pick" data-v="ok">${esc(it.ok)}</button><button type="button" class="no" data-act="pick" data-v="no">${esc(it.no)}</button></div></div>`).join('')}
-      <label class="fld">Observación (opcional)<textarea id="ckobs" rows="2" maxlength="500" placeholder="Ej: todo normal, recorrí correas…"></textarea></label>
+      ${locs.length > 1 ? `<div class="box"><h3 style="font-size:16px;color:var(--ink)">Quiero reportar desde…</h3><div style="display:flex;flex-direction:column;gap:8px">
+        ${locs.map((l, i) => `<button type="button" class="btn-o loc ${pre && pre.name === l.name ? 'on' : ''}" data-act="loc" data-i="${i}" style="text-align:left;height:auto;padding:10px 14px;border-radius:12px;${pre && pre.name === l.name ? 'border-color:#1a5fd0;background:#e3eefc' : ''}">📍 <b>${esc(l.name)}</b>${l.area ? `<br><span class="note">${esc(l.area)}</span>` : ''}</button>`).join('')}</div></div>` : ''}
+      <div id="ckfields"></div>
+      <label class="fld">Observación (opcional)<textarea id="ckobs" rows="2" maxlength="500" placeholder="Ej: todo normal, área con comunicación…"></textarea></label>
       <div class="err" id="ckerr"></div>
       <button class="btn-g" style="flex:none" data-act="sendcheckin">${I.check('#fff')} Estoy bien · Enviar reporte</button>
-      <p class="note" style="text-align:center;margin:0">Se avisará al resto del grupo</p>
+      <p class="note" style="text-align:center;margin:0">Lo verá todo el grupo</p>
     </div>`);
-  bg._ans = ans; bg._items = items; bg._cid = cid;
+  bg._cid = cid; bg._locs = locs;
+  setCheckinLoc(bg, pre ? locs.indexOf(pre) : -1);
+}
+function setCheckinLoc(bg, i) {
+  bg._loc = i >= 0 ? bg._locs[i] : null; bg._ans = {};
+  bg.querySelectorAll('.loc').forEach((b) => { const on = +b.dataset.i === i; b.style.borderColor = on ? '#1a5fd0' : ''; b.style.background = on ? '#e3eefc' : ''; });
+  const el = bg.querySelector('#ckfields');
+  if (!bg._loc) { el.innerHTML = '<p class="note" style="margin:0;text-align:center">Elige desde dónde reportas para ver los campos.</p>'; return; }
+  const items = bg._loc.items || [];
+  items.forEach((it) => { bg._ans[it.label] = it.type === 'number' ? '' : 'ok'; });
+  el.innerHTML = items.map((it, k) => it.type === 'number'
+    ? `<div class="box"><h3 style="font-size:16px;color:var(--ink)">${esc(it.label)}</h3><label style="display:flex;align-items:center;gap:8px"><input class="cknum" data-label="${esc(it.label)}" type="number" inputmode="decimal" step="any" placeholder="0" style="flex:1;border:1.5px solid #b9cde8;border-radius:10px;padding:12px;font-size:20px;font-weight:700;width:100%">${it.unit ? `<b style="font-size:18px">${esc(it.unit)}</b>` : ''}</label></div>`
+    : `<div class="box"><h3 style="font-size:16px;color:var(--ink)">${esc(it.label)}</h3><div class="pick" data-k="${k}">
+        <button type="button" class="ok on" data-act="pick" data-v="ok">${esc(it.ok)}</button><button type="button" class="no" data-act="pick" data-v="no">${esc(it.no)}</button></div></div>`).join('');
+  el.querySelectorAll('.cknum').forEach((inp) => inp.oninput = () => { bg._ans[inp.dataset.label] = inp.value.trim(); });
 }
 async function sendCheckin(btn) {
   const bg = document.getElementById('sheet'); if (!bg) return;
+  const err = (t) => { document.getElementById('ckerr').textContent = t; };
+  if (!bg._loc) return err('Elige desde dónde reportas');
+  const missing = (bg._loc.items || []).filter((it) => it.type === 'number' && it.required !== false && bg._ans[it.label] === '');
+  if (missing.length) return err('Completa: ' + missing.map((i) => i.label).join(', '));
   btn.disabled = true; btn.textContent = 'Enviando…';
   const obs = document.getElementById('ckobs').value.trim();
-  const { error } = await sb.rpc('msn_checkin', { conv: bg._cid, p_answers: bg._ans, p_observation: obs });
-  if (error) { document.getElementById('ckerr').textContent = errMsg(error); btn.disabled = false; btn.textContent = 'Reintentar'; return; }
+  const { error } = await sb.rpc('msn_checkin', { conv: bg._cid, p_answers: bg._ans, p_observation: obs, p_location: bg._loc.name });
+  if (error) { err(errMsg(error)); btn.disabled = false; btn.textContent = 'Reintentar'; return; }
   closeSheet(); toast('✅ Reporte enviado'); vib(80);
   S.dismissed = {};
   if (S.view !== 'chat' || S.convId !== bg._cid) openChat(bg._cid);
@@ -612,7 +655,7 @@ function convForm(c = null) {
   S.view = 'form';
   const ms = c ? (S.members.get(c.id) || []) : [];
   const people = [...S.profiles.values()].filter((p) => p.active).sort((a, b) => a.display_name.localeCompare(b.display_name));
-  const st = { checkin: c ? c.checkin_enabled : true, interval: c?.checkin_interval_min || 60, warn: c?.warn_before_min || 5, items: JSON.parse(JSON.stringify(c ? itemsOf(c) : DEFAULT_ITEMS)) };
+  const st = { checkin: c ? c.checkin_enabled : true, interval: c?.checkin_interval_min || 60, warn: c?.warn_before_min || 5, locs: JSON.parse(JSON.stringify(c ? locationsOf(c) : DEFAULT_LOCATIONS)) };
   const memRow = (p) => { const m = ms.find((x) => x.user_id === p.id); const inC = !!m || (!c && p.id === S.me.id);
     const sup = m ? m.is_supervisor : p.id === S.me.id; const req = m ? m.requires_checkin : p.id !== S.me.id;
     return `<div class="member" data-uid="${p.id}"><input type="checkbox" class="m-in" ${inC ? 'checked' : ''} style="width:22px;height:22px">${avatar(p, 'av sm')}<span class="grow"><b>${esc(p.display_name)}</b>
@@ -626,8 +669,8 @@ function convForm(c = null) {
         <div id="ckopts">
           <h3 style="margin-bottom:6px">Frecuencia</h3><div class="seg" id="segint">${[30, 60, 120].map((v) => `<button type="button" data-v="${v}" class="${st.interval === v ? 'on' : ''}">${fmtInterval(v)}</button>`).join('')}</div>
           <h3 style="margin:10px 0 6px">Avisar antes</h3><div class="seg" id="segwarn">${[5, 10, 15].map((v) => `<button type="button" data-v="${v}" class="${st.warn === v ? 'on' : ''}">${v} min</button>`).join('')}</div>
-          <h3 style="margin:12px 0 6px">Formulario de reporte</h3><div id="items"></div>
-          <button type="button" class="btn-o" id="additem" style="margin-top:6px">＋ Agregar ítem</button>
+          <h3 style="margin:12px 0 6px">Lugares y formulario de reporte</h3><p class="note" style="margin:0 0 6px">Al reportarse, cada uno elige "Quiero reportar desde…" y ve solo los campos de ese lugar.</p><div id="items"></div>
+          <button type="button" class="btn-o" id="addloc" style="margin-top:6px">＋ Agregar lugar</button>
         </div>
       </div>
       <div class="err" id="cerr"></div>
@@ -635,12 +678,17 @@ function convForm(c = null) {
       ${c ? '<button class="btn-r" id="cdel">Eliminar conversación</button>' : ''}
       <div style="height:20px"></div>
     </div>`;
+  const inp = (cls, li, k, val, ph, extra = '') => `<input class="${cls}" data-l="${li}" data-k="${k}" value="${esc(val ?? '')}" placeholder="${ph}" style="flex:1;min-width:0;border:1.5px solid #b9cde8;border-radius:8px;padding:8px;${extra}">`;
   const drawItems = () => {
-    document.getElementById('items').innerHTML = st.items.map((it, i) => `<div class="box" style="padding:10px;gap:6px;margin-bottom:6px;background:#f7faff">
-      <div style="display:flex;gap:6px"><input class="it-l" data-i="${i}" value="${esc(it.label)}" placeholder="Ítem (ej: Estado planta)" style="flex:1;border:1.5px solid #b9cde8;border-radius:8px;padding:8px;font-weight:700">
-      <button type="button" class="btn-o it-x" data-i="${i}" style="height:40px;padding:0 12px">✕</button></div>
-      <div style="display:flex;gap:6px"><input class="it-ok" data-i="${i}" value="${esc(it.ok)}" placeholder="Opción OK" style="flex:1;border:1.5px solid #8fd39a;border-radius:8px;padding:8px">
-      <input class="it-no" data-i="${i}" value="${esc(it.no)}" placeholder="Opción problema" style="flex:1;border:1.5px solid #e3a3a3;border-radius:8px;padding:8px"></div></div>`).join('');
+    document.getElementById('items').innerHTML = st.locs.map((l, li) => `<div class="box" style="padding:10px;gap:8px;margin-bottom:8px;background:#f7faff;border-color:#9fc0ea">
+      <div style="display:flex;gap:6px;align-items:center"><b>📍</b>${inp('lc-n', li, -1, l.name, 'Nombre del lugar', 'font-weight:800')}<button type="button" class="btn-o lc-x" data-l="${li}" style="height:40px;padding:0 12px">✕</button></div>
+      ${inp('lc-a', li, -1, l.area, 'Área (ej: Planta Sewell · Molienda · REP)')}
+      ${(l.items || []).map((it, k) => `<div style="border-top:1px dashed #c9d6e6;padding-top:8px;display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;gap:6px">${inp('it-l', li, k, it.label, 'Campo (ej: Estado planta)', 'font-weight:700')}
+        <select class="it-t" data-l="${li}" data-k="${k}" style="border:1.5px solid #b9cde8;border-radius:8px;padding:6px"><option value="choice" ${it.type !== 'number' ? 'selected' : ''}>Opciones</option><option value="number" ${it.type === 'number' ? 'selected' : ''}>Número</option></select>
+        <button type="button" class="btn-o it-x" data-l="${li}" data-k="${k}" style="height:40px;padding:0 10px">✕</button></div>
+        <div style="display:flex;gap:6px">${it.type === 'number' ? inp('it-u', li, k, it.unit, 'Unidad (ej: cm)') : inp('it-ok', li, k, it.ok, 'Opción OK', 'border-color:#8fd39a') + inp('it-no', li, k, it.no, 'Opción problema', 'border-color:#e3a3a3')}</div></div>`).join('')}
+      <button type="button" class="btn-o it-add" data-l="${li}" style="height:38px">＋ Agregar campo</button></div>`).join('');
   };
   drawItems();
   const syncOpts = () => { document.getElementById('ckopts').style.display = document.getElementById('cchk').checked ? '' : 'none'; document.querySelectorAll('.req-l').forEach((l) => (l.style.display = document.getElementById('cchk').checked ? '' : 'none')); };
@@ -648,9 +696,18 @@ function convForm(c = null) {
   document.getElementById('cchk').onchange = syncOpts;
   const seg = (id, key) => document.getElementById(id).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; st[key] = +b.dataset.v; [...e.currentTarget.children].forEach((x) => x.classList.toggle('on', x === b)); };
   seg('segint', 'interval'); seg('segwarn', 'warn');
-  document.getElementById('items').oninput = (e) => { const i = +e.target.dataset.i; if (e.target.classList.contains('it-l')) st.items[i].label = e.target.value; if (e.target.classList.contains('it-ok')) st.items[i].ok = e.target.value; if (e.target.classList.contains('it-no')) st.items[i].no = e.target.value; };
-  document.getElementById('items').onclick = (e) => { const x = e.target.closest('.it-x'); if (x) { st.items.splice(+x.dataset.i, 1); drawItems(); } };
-  document.getElementById('additem').onclick = () => { st.items.push({ label: '', ok: 'OK', no: 'Con problema' }); drawItems(); };
+  const itemsEl = document.getElementById('items');
+  itemsEl.oninput = (e) => { const t = e.target, li = +t.dataset.l, k = +t.dataset.k, L = st.locs[li]; if (!L) return;
+    if (t.classList.contains('lc-n')) L.name = t.value; else if (t.classList.contains('lc-a')) L.area = t.value;
+    else if (t.classList.contains('it-l')) L.items[k].label = t.value; else if (t.classList.contains('it-ok')) L.items[k].ok = t.value;
+    else if (t.classList.contains('it-no')) L.items[k].no = t.value; else if (t.classList.contains('it-u')) L.items[k].unit = t.value; };
+  itemsEl.onchange = (e) => { const t = e.target; if (!t.classList.contains('it-t')) return; const it = st.locs[+t.dataset.l].items[+t.dataset.k];
+    it.type = t.value; if (it.type === 'number') { it.unit = it.unit || ''; } else { it.ok = it.ok || 'OK'; it.no = it.no || 'Con problema'; } drawItems(); };
+  itemsEl.onclick = (e) => { const t = e.target.closest('button'); if (!t) return; const li = +t.dataset.l;
+    if (t.classList.contains('it-x')) { st.locs[li].items.splice(+t.dataset.k, 1); drawItems(); }
+    else if (t.classList.contains('lc-x')) { if (st.locs.length > 1 || confirm('¿Quitar el único lugar?')) { st.locs.splice(li, 1); drawItems(); } }
+    else if (t.classList.contains('it-add')) { st.locs[li].items.push({ type: 'choice', label: '', ok: 'OK', no: 'Con problema' }); drawItems(); } };
+  document.getElementById('addloc').onclick = () => { st.locs.push({ name: '', area: '', items: [{ type: 'choice', label: 'Condiciones de riesgo', ok: 'Sin riesgos', no: 'Hay riesgo' }] }); drawItems(); };
   if (c) document.getElementById('cdel').onclick = async () => {
     if (!confirm(`¿Eliminar "${c.title}" con todos sus mensajes y reportes? No se puede deshacer.`)) return;
     const { error } = await sb.from('msn_conversations').delete().eq('id', c.id);
@@ -660,12 +717,16 @@ function convForm(c = null) {
   document.getElementById('csave').onclick = async (ev) => {
     const btn = ev.currentTarget; const errEl = document.getElementById('cerr');
     const title = document.getElementById('ctitle').value.trim(); if (!title) { errEl.textContent = 'Ponle un título'; return; }
-    const items = st.items.map((i) => ({ label: i.label.trim(), ok: i.ok.trim() || 'OK', no: i.no.trim() || 'Con problema' })).filter((i) => i.label);
-    if (new Set(items.map((i) => i.label)).size !== items.length) { errEl.textContent = 'Hay ítems con el mismo nombre'; return; }
+    const locs = st.locs.map((l) => ({ name: (l.name || '').trim(), area: (l.area || '').trim(), items: (l.items || []).map((i) => i.type === 'number'
+      ? { type: 'number', label: (i.label || '').trim(), unit: (i.unit || '').trim() }
+      : { type: 'choice', label: (i.label || '').trim(), ok: (i.ok || '').trim() || 'OK', no: (i.no || '').trim() || 'Con problema' }).filter((i) => i.label) })).filter((l) => l.name);
+    if (document.getElementById('cchk').checked && !locs.length) { errEl.textContent = 'Agrega al menos un lugar con nombre'; return; }
+    if (new Set(locs.map((l) => l.name)).size !== locs.length) { errEl.textContent = 'Hay lugares con el mismo nombre'; return; }
+    for (const l of locs) if (new Set(l.items.map((i) => i.label)).size !== l.items.length) { errEl.textContent = `En "${l.name}" hay campos con el mismo nombre`; return; }
     const sel = [...document.querySelectorAll('.member')].filter((r) => r.querySelector('.m-in').checked).map((r) => ({ user_id: r.dataset.uid, is_supervisor: r.querySelector('.m-sup').checked, requires_checkin: r.querySelector('.m-req').checked }));
     if (!sel.length) { errEl.textContent = 'Agrega al menos un participante'; return; }
     btn.disabled = true; btn.textContent = 'Guardando…';
-    const row = { title, checkin_enabled: document.getElementById('cchk').checked, checkin_interval_min: st.interval, warn_before_min: st.warn, checkin_items: items };
+    const row = { title, checkin_enabled: document.getElementById('cchk').checked, checkin_interval_min: st.interval, warn_before_min: st.warn, checkin_locations: locs, checkin_items: [] };
     let id = c?.id;
     if (c) { const { error } = await sb.from('msn_conversations').update(row).eq('id', c.id); if (error) { errEl.textContent = errMsg(error); btn.disabled = false; btn.textContent = 'Guardar cambios'; return; } }
     else { const { data, error } = await sb.from('msn_conversations').insert({ ...row, created_by: S.me.id }).select().single(); if (error) { errEl.textContent = errMsg(error); btn.disabled = false; btn.textContent = 'Crear conversación'; return; } id = data.id; }
@@ -769,11 +830,12 @@ async function onClick(e) {
       return sheet(`<header class="shdr"><button class="ib" data-act="closesheet">${I.close}</button><div class="t"><b>Enviar zumbido a…</b></div></header><div class="menu">${cs.map((c) => `<button data-act="nudgeconv" data-id="${c.id}">${I.bolt(22)} ${esc(c.title)}</button>`).join('')}</div>`); }
     case 'nudgeconv': closeSheet(); await openChat(id); return sendNudge(id);
     case 'reportquick': { const cs = myCheckinConvs(); if (!cs.length) return toast('No tienes reportes asignados');
-      if (cs.length === 1) { const m = myMember(cs[0].id); await openChat(cs[0].id); return m.on_shift ? openCheckin(cs[0].id) : null; }
+      if (cs.length === 1) { await openChat(cs[0].id); return openCheckin(cs[0].id); }
       return sheet(`<header class="shdr"><button class="ib" data-act="closesheet">${I.close}</button><div class="t"><b>Reportarme en…</b></div></header><div class="menu">${cs.map((c) => `<button data-act="reportconv" data-id="${c.id}">${I.clock(22, '#1a5fd0')} ${esc(c.title)}</button>`).join('')}</div>`); }
     case 'reportconv': closeSheet(); await openChat(id); return openCheckin(id);
     case 'checkin': return openCheckin(S.convId);
-    case 'pick': { const box = t.parentElement, bg = document.getElementById('sheet'); [...box.children].forEach((x) => x.classList.toggle('on', x === t)); bg._ans[bg._items[+box.dataset.i].label] = t.dataset.v; return; }
+    case 'pick': { const box = t.parentElement, bg = document.getElementById('sheet'); [...box.children].forEach((x) => x.classList.toggle('on', x === t)); bg._ans[bg._loc.items[+box.dataset.k].label] = t.dataset.v; return; }
+    case 'loc': return setCheckinLoc(document.getElementById('sheet'), +t.dataset.i);
     case 'sendcheckin': return sendCheckin(t);
     case 'ack': { const { error } = await sb.rpc('msn_ack_checkin', { p_id: +id }); if (error) return toast(errMsg(error));
       const { data } = await sb.from('msn_messages').select('*').eq('conversation_id', S.convId).eq('kind', 'checkin').filter('data->>checkin_id', 'eq', id);
