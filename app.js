@@ -85,7 +85,22 @@ const BRAND = `<div class="brand"><div style="display:flex;flex-direction:column
 /* ---------- sonido y vibración ---------- */
 let AC = null;
 function unlockAudio() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch {} }
-document.addEventListener('pointerdown', unlockAudio, { once: false, passive: true });
+document.addEventListener('pointerdown', () => { unlockAudio(); if (S.pendingFx) { const f = S.pendingFx; S.pendingFx = null; setTimeout(f, 60); } }, { passive: true });
+// Reproduce un efecto ahora si el teléfono deja sonar la app; si no, al primer toque en la pantalla
+function playWhenAllowed(fx, label = '⚡ ¡Te enviaron un zumbido!') {
+  try { unlockAudio(); } catch {}
+  setTimeout(() => {
+    if (AC && AC.state === 'running') { fx(); return; }
+    // El teléfono no deja sonar sin un toque: pedimos uno, grande y claro
+    document.getElementById('tapfx')?.remove();
+    const d = document.createElement('button'); d.id = 'tapfx'; d.type = 'button';
+    d.style.cssText = 'position:fixed;inset:0;z-index:70;border:0;background:rgba(8,30,70,.55);display:flex;align-items:center;justify-content:center;padding:24px';
+    d.innerHTML = `<span style="background:linear-gradient(180deg,#fff07a,#ff9a00);border:2px solid #c46a00;color:#3d2200;border-radius:22px;padding:22px 26px;font:800 20px Nunito,sans-serif;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35)">${esc(label)}<br><span style="font-size:15px;font-weight:700">Toca para recibirlo</span></span>`;
+    d.onclick = () => { d.remove(); S.pendingFx = null; unlockAudio(); setTimeout(fx, 60); };
+    document.body.appendChild(d);
+    S.pendingFx = () => { d.remove(); fx(); };
+  }, 150);
+}
 function buzz() {
   // Zumbido "Rebote x2" (un poco más agudo): sonido que sube y baja rápido, 3 rebotes, repetido dos veces
   try {
@@ -200,6 +215,7 @@ function onNewMessage(m) {
   if (S.view === 'chat' && S.convId === m.conversation_id) {
     if (!S.msgs.find((x) => x.id === m.id)) S.msgs.push(m);
     renderMessages(true);
+    const mm = myMember(m.conversation_id); if (mm) mm.last_read_at = new Date().toISOString();
     sb.rpc('msn_mark_read', { conv: m.conversation_id });
     if (!mine) {
       if (m.kind === 'nudge' && forMe) doNudgeFx();
@@ -344,7 +360,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.7</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.8</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
@@ -371,6 +387,16 @@ async function openChat(cid, fromBack = false) {
   S.msgs = (data || []).reverse();
   renderMessages(false);
   S.unread[cid] = 0;
+  // Zumbidos y alertas que llegaron mientras no estabas en esta conversación: se "reciben" al entrar, una vez
+  const mm = myMember(cid), prevRead = mm?.last_read_at || null;
+  if (prevRead) {
+    const fresh = S.msgs.filter((m) => m.created_at > prevRead && m.sender_id !== S.me.id);
+    const nudge = fresh.some((m) => m.kind === 'nudge' && (!m.data?.target || m.data.target === S.me.id));
+    const alert = isSup(cid) && fresh.some((m) => m.kind === 'alert');
+    if (nudge) playWhenAllowed(() => doNudgeFx());
+    else if (alert) playWhenAllowed(() => { beep('alert'); vib([400, 150, 400]); }, '🔴 Hay una alerta de reporte');
+  }
+  if (mm) mm.last_read_at = new Date().toISOString();
   sb.rpc('msn_mark_read', { conv: cid });
 }
 function closeChat() { if (history.state?.v === 'chat') { history.back(); return; } showMain(); }
