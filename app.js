@@ -240,9 +240,9 @@ function rerender() {
 function route() {
   const h = location.hash;
   const mc = h.match(/#c=([0-9a-f-]{36})/), mr = h.match(/#r=([0-9a-f-]{36})/);
-  if (mr && conv(mr[1])) { history.replaceState({ v: 'main' }, '', location.pathname); openChat(mr[1]).then(() => openCheckin(mr[1])); return; }
-  if (mc && conv(mc[1])) { history.replaceState({ v: 'main' }, '', location.pathname); openChat(mc[1]); return; }
-  history.replaceState({ v: 'main' }, '', location.pathname);
+  if (mr && conv(mr[1])) { setRoot(); openChat(mr[1]).then(() => openCheckin(mr[1])); return; }
+  if (mc && conv(mc[1])) { setRoot(); openChat(mc[1]); return; }
+  setRoot();
   S.view = 'main'; renderMain();
 }
 
@@ -351,7 +351,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.2</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.3</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
@@ -382,6 +382,8 @@ async function openChat(cid, fromBack = false) {
 }
 function closeChat() { if (history.state?.v === 'chat') { history.back(); return; } showMain(); }
 function showMain() { S.view = 'main'; S.convId = null; S.tab = S.tab === 'more' ? 'more' : 'convs'; history.replaceState({ v: 'main' }, '', location.pathname); renderMain(); }
+// Dos entradas base: 'root' (si llegas ahí, avisa; la segunda vez sale) y 'main'
+function setRoot() { history.replaceState({ v: 'root' }, '', location.pathname); history.pushState({ v: 'main' }, '', location.pathname); }
 function pushForm() { if (history.state?.v === 'form') history.replaceState({ v: 'form' }, '', '#f'); else history.pushState({ v: 'form' }, '', '#f'); }
 // Botón atrás del teléfono: cierra ventanas, vuelve del chat o formulario, y solo sale desde la pantalla principal
 function onBack(e) {
@@ -389,6 +391,14 @@ function onBack(e) {
   if (document.getElementById('sheet')) { closeSheet(true); return; }
   if (document.getElementById('wov')) { closeOverlay(); history.pushState(history.state, '', location.href); return; }
   const st = e.state || {}, mc = location.hash.match(/#c=([0-9a-f-]{36})/);
+  if (st.v === 'root') {
+    if (Date.now() - (S.lastBackAt || 0) < 2500) { history.back(); return; }
+    S.lastBackAt = Date.now();
+    toast('Presiona atrás otra vez para salir', 2200);
+    history.pushState({ v: 'main' }, '', location.pathname);
+    if (S.view !== 'main') { S.view = 'main'; S.convId = null; renderMain(); }
+    return;
+  }
   if (st.v === 'chat' && mc && conv(mc[1])) { openChat(mc[1], true); return; }
   S.view = 'main'; S.convId = null; renderMain();
 }
