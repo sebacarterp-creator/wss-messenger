@@ -21,6 +21,14 @@ const DEFAULT_LOCATIONS = [
     { type: 'number', label: 'Nivel de canal', unit: 'cm' }] },
 ];
 const EMOJIS = ['😀', '😉', '😎', '❤️', '👍', '😮', '😂', '🙏'];
+const EMOJI_SETS = [
+  { name: 'Caras', list: '😀 😃 😄 😁 😆 😅 🤣 😂 🙂 😉 😊 😇 🥰 😍 😘 😋 😛 😜 🤪 😝 🤗 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 😌 😔 😪 😴 😷 🤒 🤕 🥵 🥶 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 💀 🤡 👻 👽 🤖 💩'.split(' ') },
+  { name: 'Gestos', list: '👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 👏 🙌 👐 🤲 🤝 🙏 💪 🫡 🤷 🙋 🙆 🙅 🤦 🙇'.split(' ') },
+  { name: 'Corazones', list: '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💯 ✨ ⭐ 🌟 🔥 💥 🎉 🎊'.split(' ') },
+  { name: 'Pega', list: '👷 ⛑️ 🦺 🥾 🧤 🥽 🔧 🔨 ⚙️ 🛠️ ⛏️ 🪛 🔩 🧰 🚧 ⚠️ 🛑 ✅ ❌ 📍 🕒 ⏱️ 📊 📶 📡 📻 🔦 🔋 💡 🚚 🚛 🛻 🚜 🏭 ⛰️ 🌧️ ❄️ ☀️ 🌙 💧 🌊'.split(' ') },
+  { name: 'Comida', list: '☕ 🍵 🥤 🧃 🍺 🍻 🥪 🍔 🌭 🍕 🌮 🍟 🍗 🥩 🍖 🍝 🍜 🍲 🥗 🍞 🧀 🥚 🍳 🥐 🍪 🍩 🍫 🍰 🎂 🍎 🍌 🍉'.split(' ') },
+  { name: 'Otros', list: '⚽ 🏆 🥇 🎮 🎵 🎶 🎸 📱 💻 📷 🎁 🎈 🐶 🐱 🐴 🦅 🌈 🌵 🌲 🏔️ 🚀 ✈️ 🏠 💤 💬 💭 ❓ ❗ ➕ 🆗 🆘'.split(' ') },
+];
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, storageKey: 'wss-messenger-auth', autoRefreshToken: true } });
 const $app = document.getElementById('app');
@@ -360,7 +368,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.0</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.1</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
@@ -438,7 +446,10 @@ function renderChatShell() {
       <button type="button" class="ib" data-act="nudge" aria-label="Zumbido" style="width:40px">${I.bolt(30)}</button>
       <button type="submit" class="ib" aria-label="Enviar" style="width:42px">${I.send}</button>
     </form>
-    <div class="emo hidden" id="emo">${EMOJIS.map((e) => `<button type="button" data-act="emoji" data-e="${e}">${e}</button>`).join('')}<button type="button" data-act="sticker" title="Sticker"><img src="icons/logo.svg" style="width:40px"></button></div>`;
+    <div class="emo hidden" id="emo">
+      <div class="emo-tabs">${EMOJI_SETS.map((g, i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-act="emotab" data-i="${i}">${g.list[0]} <span>${g.name}</span></button>`).join('')}<button type="button" data-act="sticker" title="Sticker"><img src="icons/logo.svg" style="width:34px"></button></div>
+      <div class="emo-grid" id="emogrid">${EMOJI_SETS[0].list.map((e) => `<button type="button" data-act="emoji" data-e="${e}">${e}</button>`).join('')}</div>
+    </div>`;
   document.getElementById('cf').onsubmit = (e) => { e.preventDefault(); sendText(); };
   renderStrip(); renderRepbar();
 }
@@ -603,21 +614,53 @@ function openCheckin(cid) {
       <button class="btn-g" style="flex:none" data-act="sendcheckin">${I.check('#fff')} Estoy bien · Enviar reporte</button>
       <p class="note" style="text-align:center;margin:0">Lo verá todo el grupo</p>
     </div>`);
-  bg._cid = cid; bg._locs = locs;
+  bg._cid = cid; bg._locs = locs; bg._prev = {};
   setCheckinLoc(bg, pre ? locs.indexOf(pre) : -1);
+  // último reporte propio por lugar, para "repetir el anterior"
+  sb.from('msn_checkins').select('location,answers,created_at').eq('conversation_id', cid).eq('user_id', S.me.id).order('id', { ascending: false }).limit(30)
+    .then(({ data }) => { for (const r of data || []) if (!bg._prev[r.location || '']) bg._prev[r.location || ''] = r;
+      if (document.getElementById('sheet') === bg) setCheckinLoc(bg, bg._loc ? bg._locs.indexOf(bg._loc) : -1, true); });
 }
-function setCheckinLoc(bg, i) {
-  bg._loc = i >= 0 ? bg._locs[i] : null; bg._ans = {};
+function setCheckinLoc(bg, i, keep = false) {
+  const same = keep && bg._loc && bg._locs[i] === bg._loc;
+  bg._loc = i >= 0 ? bg._locs[i] : null;
+  if (!same) { bg._ans = {}; bg._confirm = {}; }
   bg.querySelectorAll('.loc').forEach((b) => { const on = +b.dataset.i === i; b.style.borderColor = on ? '#1a5fd0' : ''; b.style.background = on ? '#e3eefc' : ''; });
   const el = bg.querySelector('#ckfields');
   if (!bg._loc) { el.innerHTML = '<p class="note" style="margin:0;text-align:center">Elige desde dónde reportas para ver los campos.</p>'; return; }
   const items = bg._loc.items || [];
-  items.forEach((it) => { bg._ans[it.label] = it.type === 'number' ? '' : 'ok'; });
-  el.innerHTML = items.map((it, k) => it.type === 'number'
-    ? `<div class="box"><h3 style="font-size:16px;color:var(--ink)">${esc(it.label)}</h3><label style="display:flex;align-items:center;gap:8px"><input class="cknum" data-label="${esc(it.label)}" type="number" inputmode="decimal" step="any" placeholder="0" style="flex:1;border:1.5px solid #b9cde8;border-radius:10px;padding:12px;font-size:20px;font-weight:700;width:100%">${it.unit ? `<b style="font-size:18px">${esc(it.unit)}</b>` : ''}</label></div>`
-    : `<div class="box"><h3 style="font-size:16px;color:var(--ink)">${esc(it.label)}</h3><div class="pick" data-k="${k}">
-        <button type="button" class="ok on" data-act="pick" data-v="ok">${esc(it.ok)}</button><button type="button" class="no" data-act="pick" data-v="no">${esc(it.no)}</button></div></div>`).join('');
-  el.querySelectorAll('.cknum').forEach((inp) => inp.oninput = () => { bg._ans[inp.dataset.label] = inp.value.trim(); });
+  if (!same) items.forEach((it) => { bg._ans[it.label] = it.type === 'number' ? '' : 'ok'; });
+  const prev = bg._prev?.[bg._loc.name];
+  const hasNum = items.some((it) => it.type === 'number');
+  const repeat = prev ? `<button type="button" class="btn-b" data-act="repeatprev" style="height:auto;padding:12px 16px;border-radius:14px;text-align:left;display:flex;align-items:center;gap:10px">
+      <span style="font-size:24px">↺</span><span style="display:flex;flex-direction:column;line-height:1.2"><b>${hasNum ? 'Repetir mi reporte anterior' : 'Igual que el anterior · Enviar'}</b><span style="font-size:13px;font-weight:600;opacity:.9">${hasNum ? 'Deja todo igual que a las ' + hhmm(prev.created_at) + ' y te pide confirmar el nivel' : 'Envía al tiro lo mismo que a las ' + hhmm(prev.created_at)}</span></span></button>` : '';
+  el.innerHTML = repeat + items.map((it, k) => {
+    if (it.type === 'number') {
+      const v = bg._ans[it.label] ?? '', pv = prev?.answers?.[it.label];
+      const ask = bg._confirm[it.label] === 'ask';
+      return `<div class="box" ${ask ? 'style="border:2px solid #ff9a00;background:#fff8e6"' : ''}><h3 style="font-size:16px;color:var(--ink)">${esc(it.label)}</h3>
+        ${ask ? `<p style="margin:0;font-weight:800;font-size:16px">¿El ${esc(it.label.toLowerCase())} se mantiene en ${esc(String(v).replace('.', ','))}${it.unit ? ' ' + esc(it.unit) : ''}?</p>
+          <div class="pick"><button type="button" class="ok on" data-act="numkeep" data-label="${esc(it.label)}">Sí, se mantiene</button><button type="button" class="no" data-act="numedit" data-label="${esc(it.label)}" style="color:#0d47b8;border-color:#9fc0ea">Cambiar</button></div>` : ''}
+        <label style="display:flex;align-items:center;gap:8px"><input class="cknum" data-label="${esc(it.label)}" type="number" inputmode="decimal" step="any" placeholder="${pv != null && pv !== '' ? 'Anterior: ' + esc(pv) : '0'}" value="${esc(v)}" style="flex:1;border:1.5px solid #b9cde8;border-radius:10px;padding:12px;font-size:20px;font-weight:700;width:100%">${it.unit ? `<b style="font-size:18px">${esc(it.unit)}</b>` : ''}</label></div>`;
+    }
+    const v = bg._ans[it.label] || 'ok';
+    return `<div class="box"><h3 style="font-size:16px;color:var(--ink)">${esc(it.label)}</h3><div class="pick" data-k="${k}">
+        <button type="button" class="ok ${v === 'ok' ? 'on' : ''}" data-act="pick" data-v="ok">${esc(it.ok)}</button><button type="button" class="no ${v === 'no' ? 'on' : ''}" data-act="pick" data-v="no">${esc(it.no)}</button></div></div>`;
+  }).join('');
+  el.querySelectorAll('.cknum').forEach((inp) => inp.oninput = () => { bg._ans[inp.dataset.label] = inp.value.trim(); if (bg._confirm[inp.dataset.label] === 'ask') { bg._confirm[inp.dataset.label] = 'ok'; inp.closest('.box').removeAttribute('style'); inp.closest('.box').querySelector('p')?.remove(); inp.closest('.box').querySelector('.pick')?.remove(); } });
+}
+function repeatPrev(bg) {
+  const prev = bg._prev?.[bg._loc?.name]; if (!prev) return;
+  const items = bg._loc.items || [];
+  let needConfirm = false;
+  for (const it of items) {
+    const pv = prev.answers?.[it.label];
+    if (it.type === 'number') { bg._ans[it.label] = pv ?? ''; if (pv != null && pv !== '') { bg._confirm[it.label] = 'ask'; needConfirm = true; } }
+    else bg._ans[it.label] = pv === 'no' ? 'no' : 'ok';
+  }
+  setCheckinLoc(bg, bg._locs.indexOf(bg._loc), true);
+  if (!needConfirm) { const btn = bg.querySelector('[data-act=sendcheckin]'); sendCheckin(btn); return; }
+  bg.querySelector('.box[style*="ff9a00"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 async function sendCheckin(btn) {
   const bg = document.getElementById('sheet'); if (!bg) return;
@@ -625,6 +668,8 @@ async function sendCheckin(btn) {
   if (!bg._loc) return err('Elige desde dónde reportas');
   const missing = (bg._loc.items || []).filter((it) => it.type === 'number' && it.required !== false && bg._ans[it.label] === '');
   if (missing.length) return err('Completa: ' + missing.map((i) => i.label).join(', '));
+  const pend = Object.entries(bg._confirm || {}).filter(([, v]) => v === 'ask').map(([k]) => k);
+  if (pend.length) { bg.querySelector('.box[style*="ff9a00"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return err('Confirma si se mantiene: ' + pend.join(', ')); }
   btn.disabled = true; btn.textContent = 'Enviando…';
   const obs = document.getElementById('ckobs').value.trim();
   const { error } = await sb.rpc('msn_checkin', { conv: bg._cid, p_answers: bg._ans, p_observation: obs, p_location: bg._loc.name });
@@ -938,7 +983,9 @@ async function onClick(e) {
     case 'logout': return logout();
     case 'closesheet': return closeSheet();
     case 'emo': return document.getElementById('emo').classList.toggle('hidden');
-    case 'emoji': { const i = document.getElementById('cin'); i.value += t.dataset.e; i.focus(); return; }
+    case 'emoji': { const i = document.getElementById('cin'); i.value += t.dataset.e; return; }
+    case 'emotab': { const g = EMOJI_SETS[+t.dataset.i]; document.querySelectorAll('.emo-tabs [data-act=emotab]').forEach((b) => b.classList.toggle('on', b === t));
+      document.getElementById('emogrid').innerHTML = g.list.map((e) => `<button type="button" data-act="emoji" data-e="${e}">${e}</button>`).join(''); document.getElementById('emogrid').scrollTop = 0; return; }
     case 'sticker': document.getElementById('emo').classList.add('hidden'); return sb.from('msn_messages').insert({ conversation_id: S.convId, sender_id: S.me.id, kind: 'sticker', data: { id: 'cascos' } });
     case 'nudge': return sendNudge(S.convId);
     case 'nudgeuser': closeSheet(); return sendNudge(S.convId, id);
@@ -953,6 +1000,10 @@ async function onClick(e) {
     case 'checkin': return openCheckin(S.convId);
     case 'pick': { const box = t.parentElement, bg = document.getElementById('sheet'); [...box.children].forEach((x) => x.classList.toggle('on', x === t)); bg._ans[bg._loc.items[+box.dataset.k].label] = t.dataset.v; return; }
     case 'loc': return setCheckinLoc(document.getElementById('sheet'), +t.dataset.i);
+    case 'repeatprev': return repeatPrev(document.getElementById('sheet'));
+    case 'numkeep': { const bg = document.getElementById('sheet'); bg._confirm[t.dataset.label] = 'ok'; document.getElementById('ckerr').textContent = ''; return setCheckinLoc(bg, bg._locs.indexOf(bg._loc), true); }
+    case 'numedit': { const bg = document.getElementById('sheet'); bg._confirm[t.dataset.label] = 'ok'; bg._ans[t.dataset.label] = ''; setCheckinLoc(bg, bg._locs.indexOf(bg._loc), true);
+      const inp = [...bg.querySelectorAll('.cknum')].find((x) => x.dataset.label === t.dataset.label); inp?.focus(); return; }
     case 'sendcheckin': return sendCheckin(t);
     case 'ack': { const { error } = await sb.rpc('msn_ack_checkin', { p_id: +id }); if (error) return toast(errMsg(error));
       const { data } = await sb.from('msn_messages').select('*').eq('conversation_id', S.convId).eq('kind', 'checkin').filter('data->>checkin_id', 'eq', id);
