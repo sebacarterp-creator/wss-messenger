@@ -184,13 +184,13 @@ input,textarea,select{font:inherit}
 .wk-pick button span{font-size:28px}
 .tk-stage{position:absolute;left:0;right:0;bottom:16%;height:240px}
 .tk-road{position:absolute;left:0;right:0;bottom:0;height:18px;background:repeating-linear-gradient(90deg,#5b6675 0 40px,#6b7686 40px 80px);border-top:3px solid #ffd23f}
-.tk-truck{position:absolute;bottom:4px;left:50%;margin-left:-160px;animation:tkdrive 5.4s ease-in-out forwards}
+.tk-truck{position:absolute;bottom:0;left:50%;margin-left:-170px;animation:tkdrive 5.4s ease-in-out forwards}
 .tk-wheel{animation:tkspin .5s linear infinite}
 @keyframes tkspin{to{transform:rotate(-360deg)}}
 @keyframes tkdrive{0%{transform:translateX(110vw)}24%{transform:translateX(0)}72%{transform:translateX(0)}100%{transform:translateX(-130vw)}}
 .tk-bag{opacity:0;animation:tkbag 5.4s linear forwards}
 @keyframes tkbag{0%,46%{opacity:0;transform:translateY(-24px)}52%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(0)}}
-.tk-worker{position:absolute;bottom:14px;left:50%;margin-left:96px;animation:tkwk 5.4s ease-in-out forwards}
+.tk-worker{position:absolute;bottom:14px;left:50%;margin-left:122px;animation:tkwk 5.4s ease-in-out forwards}
 .tk-worker svg{animation:wkbob .3s ease-in-out infinite alternate}
 .tk-worker .wk-bag{animation:tkheld 5.4s linear forwards}
 @keyframes tkheld{0%,46%{opacity:1}48%,100%{opacity:0}}
@@ -206,6 +206,6 @@ input,textarea,select{font:inherit}
 <body>
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

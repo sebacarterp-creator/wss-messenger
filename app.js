@@ -106,17 +106,29 @@ const WORKER_SVG = `<svg viewBox="0 0 60 112" width="72" height="134" aria-hidde
   <circle cx="30" cy="28" r="12" fill="#ffd9a8"/><circle cx="26" cy="29" r="1.6" fill="#3a2200"/><circle cx="34" cy="29" r="1.6" fill="#3a2200"/><path d="M25 34q5 4 10 0" stroke="#3a2200" stroke-width="1.6" fill="none" stroke-linecap="round"/>
   <path d="M17 24a13 13 0 0 1 26 0z" fill="url(#wkh)"/><rect x="14" y="22" width="32" height="4" rx="2" fill="#e88a00"/>
   <g class="wk-bag"><rect x="-2" y="58" width="16" height="18" rx="3" fill="#fff" stroke="#9fb3cc"/><rect x="0" y="63" width="12" height="5" rx="1" fill="#1a5fd0"/></g></svg>`;
-const TRUCK_SVG = `<svg viewBox="0 0 320 140" width="320" height="140" aria-hidden="true">
-  <rect x="160" y="50" width="146" height="22" rx="4" fill="#dfe8f3" stroke="#8aa0bb"/>
-  <g class="tk-bag"><rect x="236" y="30" width="20" height="22" rx="3" fill="#fff" stroke="#8aa0bb"/><rect x="239" y="36" width="14" height="6" rx="1" fill="#1a5fd0"/></g>
-  <path d="M40 72 L66 26 H146 L152 72 Z" fill="#f7f9fc" stroke="#8aa0bb" stroke-width="2"/>
-  <path d="M74 33 H140 L143 64 H58 Z" fill="#9fd0ff" stroke="#6c8fb8"/><path d="M104 33 V64" stroke="#6c8fb8" stroke-width="3"/>
-  <rect x="16" y="70" width="294" height="40" rx="12" fill="#ffffff" stroke="#8aa0bb" stroke-width="2"/>
-  <rect x="16" y="90" width="294" height="6" fill="#1a5fd0"/>
-  <text x="96" y="86" font-family="Nunito,sans-serif" font-weight="900" font-size="18" fill="#0d47b8" text-anchor="middle">WSS</text>
-  <rect x="14" y="76" width="10" height="8" rx="3" fill="#ffe066"/><rect x="304" y="76" width="8" height="10" rx="2" fill="#ff5b5b"/>
-  <g class="tk-wheel" style="transform-origin:72px 112px"><circle cx="72" cy="112" r="21" fill="#2b3442"/><circle cx="72" cy="112" r="9" fill="#c7d2df"/><rect x="70" y="95" width="4" height="34" fill="#8a96a6"/></g>
-  <g class="tk-wheel" style="transform-origin:250px 112px"><circle cx="250" cy="112" r="21" fill="#2b3442"/><circle cx="250" cy="112" r="9" fill="#c7d2df"/><rect x="248" y="95" width="4" height="34" fill="#8a96a6"/></g></svg>`;
+const TRUCK_SVG = `<svg viewBox="0 0 340 150" width="340" height="150" aria-hidden="true">
+  <defs><linearGradient id="tkred" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8324a"/><stop offset=".55" stop-color="#c8102e"/><stop offset="1" stop-color="#9d0b22"/></linearGradient>
+  <linearGradient id="tkglass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6f86"/><stop offset="1" stop-color="#26323f"/></linearGradient></defs>
+  <path d="M262 68 L270 30 H306 L314 68" fill="none" stroke="#1d1f24" stroke-width="7" stroke-linejoin="round"/>
+  <rect x="279" y="19" width="18" height="11" rx="4" fill="#3a5bd9"/><rect x="282" y="21" width="6" height="4" rx="2" fill="#a9c1ff"/>
+  <g class="tk-bag"><rect x="296" y="46" width="20" height="22" rx="3" fill="#fff" stroke="#8aa0bb"/><rect x="299" y="52" width="14" height="6" rx="1" fill="#1a5fd0"/></g>
+  <path d="M150 26 L138 8" stroke="#1d1f24" stroke-width="2"/>
+  <path d="M14 112 V86 Q14 74 30 70 L96 64 L130 26 Q134 22 142 22 H232 Q240 22 242 30 L246 64 H328 V112 Z" fill="url(#tkred)" stroke="#7d0a1c" stroke-width="1.5"/>
+  <path d="M104 64 L134 30 H180 V64 Z" fill="url(#tkglass)"/><path d="M186 30 H232 Q236 30 237 34 L240 64 H186 Z" fill="url(#tkglass)"/>
+  <path d="M183 26 V108 M242 30 V108" stroke="#7d0a1c" stroke-width="1.6"/>
+  <rect x="112" y="58" width="16" height="10" rx="3" fill="#1d1f24"/>
+  <path d="M30 80 L326 72 V79 L30 87 Z" fill="#d4ff1e"/><path d="M60 66 L74 64 L80 76 L66 78 Z" fill="#d4ff1e"/>
+  <rect x="132" y="88" width="40" height="27" rx="2" fill="#fff"/><text x="152" y="103" font-family="Nunito,sans-serif" font-weight="900" font-size="12" fill="#1f2d5c" text-anchor="middle">WSS</text>
+  <path d="M137 106 Q146 112 166 99" stroke="#1a5fd0" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <rect x="256" y="84" width="58" height="11" rx="1" fill="#fff"/><text x="285" y="92.5" font-family="Nunito,sans-serif" font-weight="900" font-size="7.5" fill="#111" text-anchor="middle">DET-CAMI-067</text>
+  <rect x="196" y="82" width="12" height="3" rx="1.5" fill="#1d1f24"/><rect x="250" y="80" width="10" height="3" rx="1.5" fill="#1d1f24"/>
+  <path d="M14 88 Q14 76 30 72 L40 71 L42 84 Z" fill="#e9eef5" stroke="#9aa6b5"/><rect x="8" y="86" width="9" height="16" rx="3" fill="#1d1f24"/>
+  <rect x="12" y="102" width="26" height="10" rx="3" fill="#9d0b22"/>
+  <path d="M42 112 A30 30 0 0 1 102 112" fill="#1d1f24"/><path d="M244 112 A30 30 0 0 1 304 112" fill="#1d1f24"/>
+  <g class="tk-wheel" style="transform-origin:72px 116px"><circle cx="72" cy="116" r="24" fill="#22262c"/><circle cx="72" cy="116" r="14" fill="#c9ced6" stroke="#9aa2ad"/><circle cx="72" cy="116" r="5" fill="#8a929d"/>
+    <circle cx="72" cy="106" r="2" fill="#8a929d"/><circle cx="82" cy="116" r="2" fill="#8a929d"/><circle cx="72" cy="126" r="2" fill="#8a929d"/><circle cx="62" cy="116" r="2" fill="#8a929d"/></g>
+  <g class="tk-wheel" style="transform-origin:274px 116px"><circle cx="274" cy="116" r="24" fill="#22262c"/><circle cx="274" cy="116" r="14" fill="#c9ced6" stroke="#9aa2ad"/><circle cx="274" cy="116" r="5" fill="#8a929d"/>
+    <circle cx="274" cy="106" r="2" fill="#8a929d"/><circle cx="284" cy="116" r="2" fill="#8a929d"/><circle cx="274" cy="126" r="2" fill="#8a929d"/><circle cx="264" cy="116" r="2" fill="#8a929d"/></g></svg>`;
 function playWink(id, data = {}, who = '') {
   document.getElementById('winkov')?.remove();
   const ov = document.createElement('div'); ov.id = 'winkov'; ov.className = 'wink-ov';
@@ -426,7 +438,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.2</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.3</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
