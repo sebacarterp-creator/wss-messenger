@@ -21,8 +21,8 @@ const DEFAULT_LOCATIONS = [
     { type: 'number', label: 'Nivel de canal', unit: 'cm' }] },
 ];
 const EMOJIS = ['😀', '😉', '😎', '❤️', '👍', '😮', '😂', '🙏'];
-const STICKERS = ['cascos','hola','ok','listo','risa','sorpresa','sueno','enojado','corazon','cafe','duda','fiesta','aplauso','frio','calor','muestra','equipo'];
-const stkSrc = (id) => (!id || id === 'cascos') ? 'icons/logo.svg' : `icons/stk/${id}.svg`;
+const STICKERS = ['cascos','hola','ok','listo','risa','sorpresa','sueno','enojado','corazon','cafe','duda','fiesta','aplauso','frio','calor','muestra','equipo','en_camino','recibido','gracias','cuidado','sin_novedad','llegue','un_momento','buenos_dias','buenas_noches','colacion','fin_turno','apoyo','sin_senal','reportado','fuerza','seguridad'];
+const stkSrc = (id) => (!id || id === 'cascos') ? 'icons/logo.svg?v=2' : `icons/stk/${id}.svg?v=2`;
 const EMOJI_SETS = [
   { name: 'Caras', list: '😀 😃 😄 😁 😆 😅 🤣 😂 🙂 😉 😊 😇 🥰 😍 😘 😋 😛 😜 🤪 😝 🤗 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 😌 😔 😪 😴 😷 🤒 🤕 🥵 🥶 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 💀 🤡 👻 👽 🤖 💩'.split(' ') },
   { name: 'Gestos', list: '👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 👏 🙌 👐 🤲 🤝 🙏 💪 🫡 🤷 🙋 🙆 🙅 🤦 🙇'.split(' ') },
@@ -89,7 +89,7 @@ const I = {
   warn: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b30000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>',
   bell: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0d47b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
 };
-const LOGO = '<img src="icons/logo.svg" alt="">';
+const LOGO = '<img src="icons/logo.svg?v=2" alt="">';
 const BRAND = `<div class="brand"><div style="display:flex;flex-direction:column"><span class="w1">wss</span><span class="w2">Messenger</span></div>${LOGO}</div>`;
 
 /* ---------- guiños (animaciones a pantalla completa, diseño propio) ---------- */
@@ -139,7 +139,7 @@ function playWink(id, data = {}, who = '') {
     const e = data.emoji || '🎉';
     html = Array.from({ length: 46 }, () => `<span class="wk-drop" style="left:${Math.random() * 96}%;font-size:${26 + Math.random() * 30}px;animation-delay:${(Math.random() * 1.8).toFixed(2)}s;animation-duration:${(2 + Math.random() * 1.6).toFixed(2)}s">${esc(e)}</span>`).join('');
   } else if (id === 'workers') {
-    html = `<div class="wk-walk"><div class="wk-bubble">¡Hola equipo! 👋</div><img src="icons/logo.svg" alt="" style="width:190px"></div>`; dur = 4600;
+    html = `<div class="wk-walk"><div class="wk-bubble">¡Hola equipo! 👋</div><img src="icons/logo.svg?v=2" alt="" style="width:190px"></div>`; dur = 4600;
   } else if (id === 'clap') {
     html = `<div class="wk-clap"><div><span>👏</span><span>👏</span><span>👏</span></div><b>¡Bien ahí!</b></div>` +
       Array.from({ length: 24 }, () => `<span class="wk-drop" style="left:${Math.random() * 96}%;font-size:${18 + Math.random() * 16}px;animation-delay:${(Math.random() * 1.2).toFixed(2)}s">${['✨', '🎉', '⭐'][Math.floor(Math.random() * 3)]}</span>`).join('');
@@ -440,7 +440,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.5</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.6</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
