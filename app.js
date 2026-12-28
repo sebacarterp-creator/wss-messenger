@@ -112,14 +112,14 @@ const TRUCK_SVG = `<svg viewBox="0 0 340 150" width="340" height="150" aria-hidd
   <path d="M262 68 L270 30 H306 L314 68" fill="none" stroke="#1d1f24" stroke-width="7" stroke-linejoin="round"/>
   <rect x="279" y="19" width="18" height="11" rx="4" fill="#3a5bd9"/><rect x="282" y="21" width="6" height="4" rx="2" fill="#a9c1ff"/>
   <g class="tk-bag"><rect x="296" y="46" width="20" height="22" rx="3" fill="#fff" stroke="#8aa0bb"/><rect x="299" y="52" width="14" height="6" rx="1" fill="#1a5fd0"/></g>
-  <path d="M150 26 L138 8" stroke="#1d1f24" stroke-width="2"/>
+  <path d="M146 24 L164 5" stroke="#1d1f24" stroke-width="2" stroke-linecap="round"/>
   <path d="M14 112 V86 Q14 74 30 70 L96 64 L130 26 Q134 22 142 22 H232 Q240 22 242 30 L246 64 H328 V112 Z" fill="url(#tkred)" stroke="#7d0a1c" stroke-width="1.5"/>
   <path d="M104 64 L134 30 H180 V64 Z" fill="url(#tkglass)"/><path d="M186 30 H232 Q236 30 237 34 L240 64 H186 Z" fill="url(#tkglass)"/>
-  <path d="M183 26 V108 M242 30 V108" stroke="#7d0a1c" stroke-width="1.6"/>
+  <path d="M104 66 V107 H242 M183 26 V107 M242 30 V107" stroke="#7d0a1c" stroke-width="1.6" fill="none"/>
   <rect x="112" y="58" width="16" height="10" rx="3" fill="#1d1f24"/>
   <path d="M30 80 L326 72 V79 L30 87 Z" fill="#d4ff1e"/><path d="M60 66 L74 64 L80 76 L66 78 Z" fill="#d4ff1e"/>
-  <rect x="132" y="88" width="40" height="27" rx="2" fill="#fff"/><text x="152" y="103" font-family="Nunito,sans-serif" font-weight="900" font-size="12" fill="#1f2d5c" text-anchor="middle">WSS</text>
-  <path d="M137 106 Q146 112 166 99" stroke="#1a5fd0" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <rect x="133" y="88" width="38" height="17" rx="2" fill="#fff"/><text x="152" y="98.5" font-family="Nunito,sans-serif" font-weight="900" font-size="10" fill="#1f2d5c" text-anchor="middle">WSS</text>
+  <path d="M138 101.5 Q146 105 165 97" stroke="#1a5fd0" stroke-width="2" fill="none" stroke-linecap="round"/>
   <rect x="256" y="84" width="58" height="11" rx="1" fill="#fff"/><text x="285" y="92.5" font-family="Nunito,sans-serif" font-weight="900" font-size="7.5" fill="#111" text-anchor="middle">DET-CAMI-067</text>
   <rect x="196" y="82" width="12" height="3" rx="1.5" fill="#1d1f24"/><rect x="250" y="80" width="10" height="3" rx="1.5" fill="#1d1f24"/>
   <path d="M14 88 Q14 76 30 72 L40 71 L42 84 Z" fill="#e9eef5" stroke="#9aa6b5"/><rect x="8" y="86" width="9" height="16" rx="3" fill="#1d1f24"/>
@@ -438,7 +438,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.3</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.4</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
