@@ -87,7 +87,7 @@ let AC = null;
 function unlockAudio() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch {} }
 document.addEventListener('pointerdown', unlockAudio, { once: false, passive: true });
 function buzz() {
-  // Zumbido "Rebote x2": sonido que sube y baja rápido, 3 rebotes, repetido dos veces
+  // Zumbido "Rebote x2" (un poco más agudo): sonido que sube y baja rápido, 3 rebotes, repetido dos veces
   try {
     unlockAudio(); if (!AC) return;
     const comp = AC.createDynamicsCompressor(), vol = AC.createGain(); vol.gain.value = 0.6; comp.connect(vol).connect(AC.destination);
@@ -95,8 +95,8 @@ function buzz() {
     for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) {
       const t = t0 + r * 0.82 + i * 0.22;
       const o = AC.createOscillator(); o.type = 'square';
-      o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(720, t + 0.09); o.frequency.exponentialRampToValueAtTime(240, t + 0.19);
-      const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+      o.frequency.setValueAtTime(325, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.09); o.frequency.exponentialRampToValueAtTime(300, t + 0.19);
+      const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2250;
       const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.45, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
       o.connect(lp).connect(g).connect(comp); o.start(t); o.stop(t + 0.25);
     }
@@ -337,7 +337,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.4</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.5</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
