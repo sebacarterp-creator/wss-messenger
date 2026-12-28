@@ -21,6 +21,8 @@ const DEFAULT_LOCATIONS = [
     { type: 'number', label: 'Nivel de canal', unit: 'cm' }] },
 ];
 const EMOJIS = ['😀', '😉', '😎', '❤️', '👍', '😮', '😂', '🙏'];
+const STICKERS = ['cascos','hola','ok','listo','risa','sorpresa','sueno','enojado','corazon','cafe','duda','fiesta','aplauso','frio','calor','muestra','equipo'];
+const stkSrc = (id) => (!id || id === 'cascos') ? 'icons/logo.svg' : `icons/stk/${id}.svg`;
 const EMOJI_SETS = [
   { name: 'Caras', list: '😀 😃 😄 😁 😆 😅 🤣 😂 🙂 😉 😊 😇 🥰 😍 😘 😋 😛 😜 🤪 😝 🤗 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 😌 😔 😪 😴 😷 🤒 🤕 🥵 🥶 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 💀 🤡 👻 👽 🤖 💩'.split(' ') },
   { name: 'Gestos', list: '👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 👏 🙌 👐 🤲 🤝 🙏 💪 🫡 🤷 🙋 🙆 🙅 🤦 🙇'.split(' ') },
@@ -438,7 +440,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.4</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.5</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
@@ -519,7 +521,7 @@ function renderChatShell() {
       <button type="submit" class="ib" aria-label="Enviar" style="width:42px">${I.send}</button>
     </form>
     <div class="emo hidden" id="emo">
-      <div class="emo-tabs"><button type="button" data-act="winktab">✨ <span>Guiños</span></button>${EMOJI_SETS.map((g, i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-act="emotab" data-i="${i}">${g.list[0]} <span>${g.name}</span></button>`).join('')}<button type="button" data-act="sticker" title="Sticker"><img src="icons/logo.svg" style="width:34px"></button></div>
+      <div class="emo-tabs"><button type="button" data-act="winktab">✨ <span>Guiños</span></button>${EMOJI_SETS.map((g, i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-act="emotab" data-i="${i}">${g.list[0]} <span>${g.name}</span></button>`).join('')}<button type="button" data-act="stktab" title="Stickers"><img src="icons/stk/hola.svg" style="width:22px;vertical-align:middle"> <span>Stickers</span></button></div>
       <div class="emo-grid" id="emogrid">${EMOJI_SETS[0].list.map((e) => `<button type="button" data-act="emoji" data-e="${e}">${e}</button>`).join('')}</div>
     </div>`;
   document.getElementById('cf').onsubmit = (e) => { e.preventDefault(); sendText(); };
@@ -609,7 +611,7 @@ function msgHtml(m, c) {
         ${row('👷', `Trabajador: <b>${esc(p.display_name)}</b>`)}${area ? row('📍', `Área: ${area}`) : ''}
         ${lines}${extra}${m.body ? row('📝', `Obs: ${esc(m.body)}`) : ''}${nxt}${ack}</div></div>`;
   } else if (m.kind === 'sticker') {
-    inner = `<div style="display:flex;align-items:flex-end;gap:6px"><img class="sticker" src="icons/logo.svg" alt="sticker"><span class="tm" style="float:none">${hhmm(m.created_at)}</span></div>`;
+    inner = `<div style="display:flex;align-items:flex-end;gap:6px"><img class="sticker" src="${stkSrc(m.data?.id)}" alt="sticker"><span class="tm" style="float:none">${hhmm(m.created_at)}</span></div>`;
   } else {
     inner = `<div class="${mine ? 'out' : 'in'}">${esc(m.body)}<span class="tm">${hhmm(m.created_at)}${mine ? ' ' + I.dcheck : ''}</span></div>`;
   }
@@ -1068,7 +1070,9 @@ async function onClick(e) {
     case 'winkplay': { const m = S.msgs.find((x) => String(x.id) === id); if (m) playWink(m.data?.id, m.data, m.sender_id === S.me.id ? '' : prof(m.sender_id).display_name); return; }
     case 'emotab': { const g = EMOJI_SETS[+t.dataset.i]; document.querySelectorAll('.emo-tabs button').forEach((b) => b.classList.toggle('on', b === t));
       document.getElementById('emogrid').innerHTML = g.list.map((e) => `<button type="button" data-act="emoji" data-e="${e}">${e}</button>`).join(''); document.getElementById('emogrid').scrollTop = 0; return; }
-    case 'sticker': document.getElementById('emo').classList.add('hidden'); return sb.from('msn_messages').insert({ conversation_id: S.convId, sender_id: S.me.id, kind: 'sticker', data: { id: 'cascos' } });
+    case 'stktab': { document.querySelectorAll('.emo-tabs button').forEach((b) => b.classList.toggle('on', b === t));
+      const g = document.getElementById('emogrid'); g.innerHTML = `<div class="stk-pick">${STICKERS.map((k) => `<button type="button" data-act="sticker" data-id="${k}"><img src="${stkSrc(k)}" alt=""></button>`).join('')}</div>`; g.scrollTop = 0; return; }
+    case 'sticker': document.getElementById('emo').classList.add('hidden'); return sb.from('msn_messages').insert({ conversation_id: S.convId, sender_id: S.me.id, kind: 'sticker', data: { id: STICKERS.includes(id) ? id : 'cascos' } });
     case 'nudge': return sendNudge(S.convId);
     case 'nudgeuser': closeSheet(); return sendNudge(S.convId, id);
     case 'nudgequick': { const cs = S.convs.filter((c) => myMember(c.id)); if (!cs.length) return toast('No tienes conversaciones');
