@@ -121,7 +121,13 @@ const vib = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {}
 /* ---------- arranque ---------- */
 async function init() {
   if ('serviceWorker' in navigator) {
-    try { await navigator.serviceWorker.register('sw.js'); } catch (e) { console.warn('sw', e); }
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+      reg.update().catch(() => {});
+      // si se instala una versión nueva mientras la app está abierta, recarga una vez
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloaded) return; reloaded = true; location.reload(); });
+    } catch (e) { console.warn('sw', e); }
     navigator.serviceWorker.addEventListener('message', (ev) => {
       const d = ev.data || {};
       if (d.type === 'open' && d.url) { const h = new URL(d.url).hash; const mc = h.match(/#[cr]=([0-9a-f-]{36})/); if (mc && conv(mc[1])) { closeSheet(true); closeOverlay(); openChat(mc[1]).then(() => { if (h.startsWith('#r=')) openCheckin(mc[1]); }); } }
@@ -337,7 +343,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.5</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.6</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
