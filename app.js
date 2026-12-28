@@ -440,7 +440,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.6</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v2.7</p>`;
 }
 
 /* ---------- estado del reporte ---------- */

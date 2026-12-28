@@ -1,6 +1,6 @@
 // WSS Messenger — service worker: notificaciones push y caché básica
-const CACHE = 'wss-messenger-v17';
-const SHELL = ['./', './index.html', './app.js', './manifest.webmanifest', './icons/icon-192.png', './icons/logo.svg', './icons/badge-96.png'];
+const CACHE = 'wss-messenger-v18';
+const SHELL = ['./', './index.html', './app.js', './manifest.webmanifest', './icons/icon-192.png?v=2', './icons/logo.svg?v=2', './icons/badge-96.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -34,7 +34,7 @@ self.addEventListener('push', (e) => {
     body: d.body || '',
     tag: d.tag || undefined,
     renotify: true,
-    icon: './icons/icon-192.png',
+    icon: './icons/icon-192.png?v=2',
     badge: './icons/badge-96.png',
     data: { url: d.url || './', kind: d.kind },
     requireInteraction: urgent,
