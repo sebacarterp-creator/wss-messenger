@@ -177,7 +177,8 @@ async function loadData() {
   await Promise.all(S.convs.map(async (c) => {
     const mm = myMember(c.id); if (!mm) { S.unread[c.id] = 0; return; }
     const { count } = await sb.from('msn_messages').select('id', { count: 'exact', head: true })
-      .eq('conversation_id', c.id).gt('created_at', mm.last_read_at || '1970-01-01').neq('sender_id', S.me.id);
+      .eq('conversation_id', c.id).gte('created_at', mm.last_read_at || '1970-01-01').neq('kind', 'system')
+      .or(`sender_id.is.null,sender_id.neq.${S.me.id}`);
     S.unread[c.id] = count || 0;
   }));
 }
@@ -343,7 +344,7 @@ function moreHtml() {
     ${isAdmin() ? it('newconv', 'Nueva conversación') : ''}
     ${it('password', 'Cambiar mi contraseña')}
     ${it('logout', 'Cerrar sesión', 'Usuario: ' + esc(S.me.username))}
-    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.6</p>`;
+    <p class="note" style="padding:16px;text-align:center">WSS Messenger · v1.7</p>`;
 }
 
 /* ---------- estado del reporte ---------- */
